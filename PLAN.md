@@ -18,8 +18,8 @@
 | # | 슬라이스 | 상태 | 내용 | 승인·전제 |
 |---|---|---|---|---|
 | S1 | 트레이딩 장면 예시 | 완료(v4) | [docs/prototypes/trading-scene.src.html](docs/prototypes/trading-scene.src.html) — 시나리오 매매·A·B·C 쌓임 반영 | 대표님 확인 |
-| S2 | 화면 기능명세서 | 초안 | [plan/screens.md](plan/screens.md) — 장면 콘티·기능·AC·자산·릴리즈 R1~R3 | 대표님 검토, 결정 대기 D-1~D-6 |
-| S3 | 수직 슬라이스 | 열림 | Astro 골격, 디자인 시스템, 홈 쇼릴, `/work/trading` | S2 승인 |
+| S2 | 화면 기능명세서 | 확정 | [plan/screens.md](plan/screens.md) v3 — 스텝 방식, 전 프로젝트 비트 콘티, 결정 D-1~D-8 기본값 확정 | 대표님 승인 2026-10-10 |
+| S3 | R1 | 진행 | Astro 골격, 토큰, 스텝 컨트롤러, 홈, `/work`, `/work/trading`(TR 16비트) | S2 승인 완료 |
 | S4 | 나머지 6개 페이지 + `/how` | 열림 | 자산 수집(게임 녹화·앱 화면) 포함 | S3 승인 |
 | S5 | 검수·배포 | 열림 | 375/1440 실브라우저, LCP 실측, reduced-motion | 배포 = 대표님 승인 |
 
