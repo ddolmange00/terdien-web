@@ -5,18 +5,18 @@ import SceneStage from '../components/SceneStage.astro';
 import { SCENE_META } from '../scenes/index';
 const meta = SCENE_META.how;
 ---
-<Base title="일하는 방식" description="TERDIEN이 일하는 방식 — 지시 하나를 역할로 나누고, 따로 확인하고, 배운 것을 서재에 쌓아 다음 일에 씁니다." image="/og/how.jpg">
+<Base title="일하는 방식" description="TERDIEN이 일하는 방식 — 지시 하나를 역할로 나누고, 따로 확인하고, 배운 것을 데이터베이스에 쌓아 다음 일에 씁니다." image="/og/how.jpg">
   <main>
     <header class="intro wrap">
       <p class="cat">일하는 방식</p>
-      <h1>혼자지만 체계적인 시스템으로 작업합니다.</h1>
-      <p class="one">지시 하나가 역할로 나뉘고, 따로 확인되고, 배운 것이 서재에 쌓여 다음 일에 쓰입니다.</p>
+      <h1>한 사람이 맡아도,<br /> 일은 팀처럼 돌아갑니다.</h1>
+      <p class="one">지시 하나가 역할로 나뉘고, 따로 확인되고, 배운 것이 데이터베이스에 쌓여 다음 일에 쓰입니다.</p>
     </header>
     <SceneStage name="how" chapters={meta.chapters} notes={meta.notes} summary={meta.summary} beats={meta.durations.length} title="일하는 방식">
       <ol class="fallback-list">
         <li><b>지시</b> 하나의 지시를 역할별 작업으로 나눕니다.</li>
         <li><b>검수</b> 만든 것과 확인하는 것을 따로 둡니다.</li>
-        <li><b>서재</b> 배운 것을 서재에 쌓아 다음 일에 씁니다.</li>
+        <li><b>데이터베이스</b> 배운 것을 데이터베이스에 쌓아 다음 일에 씁니다.</li>
         <li><b>관제</b> 모든 프로젝트를 한 화면에서 봅니다.</li>
       </ol>
     </SceneStage>

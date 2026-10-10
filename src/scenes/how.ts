@@ -1,5 +1,5 @@
 // 일하는 방식 장면 — plan/screens.md §5-11 (HW-1a … HW-4a). 캔버스 2D.
-// 축 원리: 지시 하나가 역할로 나뉘고 따로 검증되며, 배운 것이 서재에 쌓여 다음 일에 쓰인다.
+// 축 원리: 지시 하나가 역할로 나뉘고 따로 검증되며, 배운 것이 데이터베이스에 쌓여 다음 일에 쓰인다.
 // render(pos, time): pos = 비트 b + 전환 진행 k, k = 0 이면 비트 b 의 멈춘 화면.
 import { HOW } from './how.meta';
 import { makeAnnot } from './_annot';
@@ -67,7 +67,7 @@ export function createScene(canvas: HTMLCanvasElement) {
   const SHELF = 3, PER = 11;
   const books = Array.from({ length: SHELF * PER }, (_, i) => ({ s: Math.floor(i / PER), i: i % PER, h: 0.62 + R() * 0.34, w: 0.7 + R() * 0.5, hue: [SKY, VIO, ACC, TEAL, '#d98a6a', '#8fb3c9'][Math.floor(R() * 6)], tilt: R() < 0.12 ? (R() - 0.5) * 0.16 : 0 }));
   const links: [number, number][] = []; for (let n = 0; n < 26; n++) { const a = Math.floor(R() * books.length); let b = Math.floor(R() * books.length); if (b === a) b = (b + 7) % books.length; links.push([a, b]); }
-  const RELATED = [3, 15, 26];   // 3b 에서 뽑혀 나오는 책
+  const RELATED = [3, 15, 26];   // 3b 에서 뽑혀 나오는 기록
   const PROJECTS = [
     { name: '트레이딩', col: ACC, r: 0.34, sp: 0.16, ph: 0.2, sz: 1.2 }, { name: '녹조누리', col: TEAL, r: 0.52, sp: 0.11, ph: 1.4, sz: 1 }, { name: '비행 기록', col: SKY, r: 0.7, sp: 0.08, ph: 2.5, sz: 0.95 },
     { name: '문명', col: '#c9a26b', r: 0.88, sp: 0.06, ph: 4.1, sz: 1.05 }, { name: 'OptiFrame', col: '#e07a5f', r: 0.62, sp: 0.095, ph: 5.2, sz: 0.85 }, { name: '노무사 AI', col: VIO, r: 0.43, sp: 0.13, ph: 3.3, sz: 0.8 }, { name: '브레인스토밍', col: '#8fb3c9', r: 0.8, sp: 0.07, ph: 0.9, sz: 0.8 },
@@ -176,22 +176,25 @@ export function createScene(canvas: HTMLCanvasElement) {
       A.chip(chk.x + cw / 2, chk.y - 12, '따로 확인', { a: pipeA * sm(0.4, 0.7, p2), tone: 'ok', size: fs });
     }
 
-    // ---------- HW-3: 서재 ----------
+    // ---------- HW-3: 데이터베이스(표 3개 × 기록 11칸, 기록끼리 관계선) ----------
     const shelfA = sm(0.1, 0.45, p3) * (1 - sm(0.05, 0.4, p5));
     const shelfDim = 1 - 0.6 * sm(0, 0.4, p5);
     const sx0 = V.x + V.w * (mobile ? 0.04 : 0.08), sw = V.w * (mobile ? 0.92 : 0.84), sy0 = V.y + V.h * 0.16, shH = V.h * 0.22;
-    const bookRect = (b: (typeof books)[number]) => { const unit = sw / (PER + 1.5), bwid = unit * 0.62 * b.w, x = sx0 + unit * 0.6 + b.i * unit, y1 = sy0 + (b.s + 1) * shH + b.s * 10, hh = shH * 0.86 * b.h; return { x, y: y1 - hh, w: bwid, h: hh }; };
+    const unit = sw / (PER + 1.5);
+    const bookRect = (b: (typeof books)[number]) => { const bwid = unit * 0.74, x = sx0 + unit * 0.62 + b.i * unit, y1 = sy0 + (b.s + 1) * shH + b.s * 10, hh = shH * 0.58; return { x, y: y1 - shH * 0.43 - hh / 2, w: bwid, h: hh }; };
     if (shelfA > 0.01) {
       g.save(); g.globalAlpha = shelfA * shelfDim;
-      for (let s2 = 0; s2 < SHELF; s2++) { const y = sy0 + (s2 + 1) * shH + s2 * 10; const gr = g.createLinearGradient(0, y, 0, y + 8); gr.addColorStop(0, 'rgba(255,255,255,.16)'); gr.addColorStop(1, 'rgba(255,255,255,.02)'); g.fillStyle = gr; g.fillRect(sx0, y, sw, 8); }
+      for (let s2 = 0; s2 < SHELF; s2++) { const y = sy0 + (s2 + 1) * shH + s2 * 10, top = y - shH * 0.86; g.fillStyle = 'rgba(255,255,255,.028)'; rr(sx0, top, sw, shH * 0.86, 10); g.fill(); g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 1; g.stroke(); g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(sx0 + unit * 0.3, top + 8, 2, shH * 0.86 - 16); }
       const rise = eout(sm(0.1, 0.55, p3));
       books.forEach((b, n) => {
         const q = bookRect(b), k = clamp(rise * 1.4 - (n % PER) * 0.035, 0, 1); if (k <= 0) return;
         const pulled = RELATED.includes(n) ? eio(sm(0.25, 0.75, p4)) : 0; if (pulled > 0.98) return;
-        g.save(); g.translate(q.x + q.w / 2, q.y + q.h); g.rotate(b.tilt); g.globalAlpha = shelfA * shelfDim * k * (1 - pulled);
-        const hy = -q.h * k;
-        g.fillStyle = rgba(b.hue, 0.22); rr(-q.w / 2, hy, q.w, q.h * k, 3); g.fill(); g.strokeStyle = rgba(b.hue, 0.55); g.lineWidth = 1; g.stroke();
-        g.fillStyle = rgba(b.hue, 0.7); g.fillRect(-q.w / 2 + 2, hy + q.h * k * 0.16, q.w - 4, 2); g.fillRect(-q.w / 2 + 2, hy + q.h * k * 0.8, q.w - 4, 1.5);
+        // 기록 한 칸: 색 띠(종류) + 필드 줄
+        g.save(); g.translate(q.x + q.w / 2, q.y + q.h / 2 + (1 - k) * 14); g.globalAlpha = shelfA * shelfDim * k * (1 - pulled);
+        const hw = q.w / 2, hh = q.h / 2;
+        g.fillStyle = rgba(b.hue, 0.13); rr(-hw, -hh, q.w, q.h, 4); g.fill(); g.strokeStyle = rgba(b.hue, 0.5); g.lineWidth = 1; g.stroke();
+        g.fillStyle = rgba(b.hue, 0.85); rr(-hw + 3, -hh + 3, q.w - 6, 3, 1.5); g.fill();
+        g.fillStyle = 'rgba(230,235,241,.28)'; for (let f = 0; f < 3; f++) g.fillRect(-hw + 4, -hh + q.h * (0.36 + f * 0.2), (q.w - 8) * (f === 2 ? 0.55 * b.w : 0.9 * b.h + 0.1), 1.5);
         g.restore();
       });
       g.restore();
@@ -203,12 +206,12 @@ export function createScene(canvas: HTMLCanvasElement) {
         g.save(); g.translate(x, y); g.rotate((1 - u) * 1.2 + n); g.globalAlpha = shelfA * (1 - sm(0.85, 1, u)); g.fillStyle = '#f3ead6'; g.fillRect(-7, -9, 14, 18); g.fillStyle = 'rgba(80,60,30,.5)'; g.fillRect(-4, -5, 8, 1.2); g.fillRect(-4, -1, 8, 1.2); g.fillRect(-4, 3, 5, 1.2); g.restore();
         if (u > 0.8) glowDot(q.x + q.w / 2, q.y + 4, 22, ACC, (1 - u) * 4);
       }
-      // 책을 잇는 실(참조)
+      // 기록을 잇는 관계선
       const net = sm(0.55, 1, p3);
       if (net > 0) { g.save(); links.forEach(([a, b2], n) => { const t = clamp(net * 1.6 - (n / links.length) * 0.6, 0, 1); if (t <= 0) return; const qa = bookRect(books[a]), qb = bookRect(books[b2]); const ax = qa.x + qa.w / 2, ay = qa.y + qa.h * 0.3, bxx = qb.x + qb.w / 2, byy = qb.y + qb.h * 0.3, mx = (ax + bxx) / 2, my = Math.min(ay, byy) - 30 - Math.abs(ax - bxx) * 0.12; g.globalAlpha = shelfA * shelfDim * 0.55 * t; g.strokeStyle = rgba(ACC, 0.8); g.lineWidth = 1; g.beginPath(); g.moveTo(ax, ay); const steps = 18; for (let q = 1; q <= Math.ceil(steps * t); q++) { const e = q / steps; g.lineTo((1 - e) * (1 - e) * ax + 2 * e * (1 - e) * mx + e * e * bxx, (1 - e) * (1 - e) * ay + 2 * e * (1 - e) * my + e * e * byy); } g.stroke(); g.fillStyle = rgba(ACC, 0.9); g.beginPath(); g.arc(ax, ay, 1.8, 0, TAU); g.fill(); }); g.restore(); }
-      A.chip(sx0 + sw - 4, sy0 - 4, '서재', { a: shelfA * shelfDim * sm(0.4, 0.7, p3) * (1 - sm(0, 0.2, p4)), align: 'right', sub: '문서끼리 연결', size: fs });
+      A.chip(sx0 + sw - 4, sy0 - 4, '데이터베이스', { a: shelfA * shelfDim * sm(0.4, 0.7, p3) * (1 - sm(0, 0.2, p4)), align: 'right', sub: '기록끼리 연결', size: fs });
     }
-    // HW-3b: 새 지시 → 관련 책이 뽑혀 작업 카드에 붙음
+    // HW-3b: 새 지시 → 관련 기록이 뽑혀 작업 카드에 붙음
     if (p4 > 0 && k45 < 1) {
       const nA = sm(0, 0.2, p4) * (1 - k45);
       const ox = V.x + V.w * 0.5, oy = V.y + V.h * 0.06;
@@ -220,7 +223,7 @@ export function createScene(canvas: HTMLCanvasElement) {
         glowDot(x, y, 30 * s, books[bi].hue, 0.5 * nA * (1 - u * 0.5));
         g.save(); g.globalAlpha = nA; g.fillStyle = rgba(books[bi].hue, 0.5); rr(x - w / 2, y - h / 2, w, h, 3); g.fill(); g.strokeStyle = books[bi].hue; g.lineWidth = 1.4; g.stroke(); g.restore();
       });
-      A.chip(V.x + V.w / 2, V.y + V.h * 0.98, '새 일은 관련 책부터 꺼내 시작', { a: nA * sm(0.6, 0.85, p4), size: fs, dot: ACC });
+      A.chip(V.x + V.w / 2, V.y + V.h * 0.98, '새 일은 관련 기록부터 꺼내 시작', { a: nA * sm(0.6, 0.85, p4), size: fs, dot: ACC });
     }
 
     // ---------- HW-4a: 관제 — 프로젝트 궤도와 가운데 관제판 ----------

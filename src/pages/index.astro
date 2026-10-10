@@ -69,10 +69,10 @@ const catLabel = Object.fromEntries(CATEGORIES.map(c => [c.id, c.label]));
         <circle cx="420" cy="34" r="5" /><circle cx="820" cy="70" r="5" /><circle cx="1200" cy="40" r="5" />
       </svg>
       <div class="how-row">
-        <h2 id="how-title">혼자지만 체계적인 시스템으로 작업합니다.</h2>
+        <h2 id="how-title">한 사람이 맡아도,<br /> 일은 팀처럼 돌아갑니다.</h2>
         <a class="how-go" href="/how">일하는 방식 →</a>
       </div>
-      <ul class="how-tags"><li>서재</li><li>검수</li><li>관제</li></ul>
+      <ul class="how-tags"><li>역할 분담</li><li>검수</li><li>데이터베이스</li><li>관제</li></ul>
     </section>
   </main>
 </Base>
@@ -129,7 +129,7 @@ const catLabel = Object.fromEntries(CATEGORIES.map(c => [c.id, c.label]));
   .how-row h2 { font-size: clamp(24px, 3vw, 40px); max-width: 18em; }
   .how-go { font-size: 15px; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
   .how-go:hover { border-color: var(--accent); }
-  .how-tags { list-style: none; padding: 0; margin: 18px 0 0; display: flex; gap: 18px; color: var(--muted); font-size: 14px; }
+  .how-tags { list-style: none; padding: 0; margin: 18px 0 0; display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); font-size: 14px; }
 
   @media (max-width: 760px) {
     .row { grid-template-columns: 1fr; gap: 14px; }
