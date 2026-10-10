@@ -68,15 +68,12 @@ const meta = p.scene ? SCENE_META[p.scene] : undefined;
 </style>
 
 <script>
-  import { mountStage } from '../../lib/stage';
+  import { mountScene } from '../../lib/stage';
   import { SCENE_META, SCENE_LOADERS } from '../../scenes/index';
   const section = document.querySelector<HTMLElement>('[data-scene]');
   const name = section?.dataset.scene ?? '';
   const meta = SCENE_META[name], load = SCENE_LOADERS[name];
   // 장면 모듈이 없거나 불러오지 못하면 포스터로 대체한다(AC-3) — 나머지 블록은 그대로
   const fallback = (why: unknown) => { console.warn(`[scene] ${name} 대체 표시:`, why); section?.classList.add('fallback'); };
-  if (section && meta) {
-    if (!load) fallback('장면 모듈 없음');
-    else load().then(mod => mountStage(section, mod, meta.chapters, meta.durations)).catch(fallback);
-  }
+  if (section && meta) mountScene(section, meta, load, fallback);
 </script>

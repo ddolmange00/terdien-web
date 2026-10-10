@@ -1,6 +1,8 @@
 // 스텝 컨트롤러(STEP) — plan/screens.md §4-4. 스크롤 한 번 = 한 비트.
 // 장면 섹션 높이 = 비트 수 × 무대 높이, 비트마다 스크롤 앵커가 있다(스크롤바·앵커 링크가 그대로 동작).
 // 무대가 고정된 동안에만 휠·터치·키 입력을 가로채고, 첫·마지막 비트에서 바깥 방향 입력은 일반 스크롤로 놓는다.
+// 터치 기기: 무대는 touch-action:none(브라우저 스크롤과 싸우지 않게). 놓을 때는 한 화면 가까이 직접 스크롤하고,
+// 관성으로 밀려 들어오면 들어온 쪽 끝 비트에 붙잡는다(관성이 비트를 건너뛰며 지나가지 않게).
 
 export interface StepOptions {
   section: HTMLElement;          // 높이를 갖는 장면 섹션
@@ -29,10 +31,13 @@ export function createStep(o: StepOptions): StepController {
   const top = () => o.section.getBoundingClientRect().top + scrollY;
   const anchor = (b: number) => top() + b * vh();
   const setPos = (p: number) => { pos = p; o.onPos(p); };
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  // 즉시 이동 — 'instant' 값을 모르는 옛 사파리에서도 던지지 않게 위치 인자로
+  const jump = (y: number) => { const el = document.documentElement, prev = el.style.scrollBehavior; el.style.scrollBehavior = 'auto'; scrollTo(0, Math.round(y)); el.style.scrollBehavior = prev; };
 
   function sync() {
     syncing = true;
-    scrollTo({ top: Math.round(anchor(cur)), behavior: 'instant' as ScrollBehavior });
+    jump(anchor(cur));
     requestAnimationFrame(() => { syncing = false; });
   }
 
@@ -75,10 +80,20 @@ export function createStep(o: StepOptions): StepController {
   }
   requestAnimationFrame(tick);
 
+  let prevTop = Infinity, leaving = 0;   // leaving = 직접 스크롤로 장면을 떠나는 중(그동안은 붙잡지 않는다)
   function measure() {
     const r = o.section.getBoundingClientRect();
-    const was = active;
+    const was = active, fromAbove = prevTop > 1;
+    prevTop = r.top;
     active = r.top <= 1 && r.bottom >= vh() - 1;
+    if (coarse) {
+      o.stage.style.touchAction = active ? 'none' : '';      // 장면 안에서만 브라우저 스크롤을 끈다(밖에서 무대를 잡고 내려오는 건 그대로)
+      if (performance.now() < leaving) return;
+      if (active && !was && !anim) { const b = fromAbove ? 0 : N - 1; if (b !== cur) { cur = b; setPos(b); o.onBeat?.(b); } sync(); return; }
+      if (!active && !anim) { const b = r.top > 0 ? 0 : N - 1; if (b !== cur) { cur = b; setPos(b); o.onBeat?.(b); } }
+      if (active && !anim && !syncing && Math.abs(-r.top - cur * vh()) > 2) sync();   // 남은 관성은 붙잡는다
+      return;
+    }
     if (!active && !anim) {
       const b = r.top > 0 ? 0 : N - 1;                       // 위에 있으면 첫 비트, 지나갔으면 마지막 비트
       if (b !== cur) { cur = b; setPos(b); o.onBeat?.(b); }
@@ -116,16 +131,19 @@ export function createStep(o: StepOptions): StepController {
   addEventListener('touchstart', e => { ty = e.touches[0].clientY; tActive = active; }, { passive: true });
   addEventListener('touchmove', e => {
     if (!tActive || !active) return;
-    const dir = Math.sign(ty - e.touches[0].clientY);
-    if (dir && releasing(dir)) return;
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();                    // 무대 위 스크롤은 전부 직접 처리
   }, { passive: false });
   addEventListener('touchend', e => {
     if (!tActive || !active) return;
     const dy = ty - e.changedTouches[0].clientY;
     if (Math.abs(dy) < SWIPE_STEP) return;
     const dir = Math.sign(dy) as 1 | -1;
-    if (releasing(dir)) return;
+    if (releasing(dir)) {                                   // 끝에서 바깥 방향 → 장면 밖으로 한 화면 가까이
+      const y = dir > 0 ? top() + o.section.offsetHeight - vh() + vh() * 0.8 : top() - vh() * 0.8;
+      leaving = performance.now() + 1200;
+      scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+      return;
+    }
     step(dir);
   });
 
@@ -143,11 +161,11 @@ export function createStep(o: StepOptions): StepController {
 
   return {
     goTo(beat: number, quick = true) {
-      if (!active) { scrollTo({ top: anchor(0), behavior: 'instant' as ScrollBehavior }); measure(); }
+      if (!active) { jump(anchor(0)); measure(); }
       queued = 0; start(beat, quick);
     },
     skip() {
-      anim = null; queued = 0;
+      anim = null; queued = 0; leaving = performance.now() + 1500;
       scrollTo({ top: Math.round(top() + o.section.offsetHeight - vh() + 2), behavior: 'smooth' });
     },
     get beat() { return cur; },

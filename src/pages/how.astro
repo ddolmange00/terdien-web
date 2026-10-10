@@ -38,10 +38,10 @@ const meta = SCENE_META.how;
   .next h2 { font-size: clamp(28px, 4.4vw, 60px); margin-top: 10px; }
 </style>
 <script>
-  import { mountStage } from '../lib/stage';
+  import { mountScene } from '../lib/stage';
   import { SCENE_META, SCENE_LOADERS } from '../scenes/index';
   const section = document.querySelector<HTMLElement>('[data-scene]');
   const meta = SCENE_META.how, load = SCENE_LOADERS.how;
   const fallback = (why: unknown) => { console.warn('[scene] how 대체 표시:', why); section?.classList.add('fallback'); };
-  if (section && meta) { if (!load) fallback('장면 모듈 없음'); else load().then(mod => mountStage(section, mod, meta.chapters, meta.durations)).catch(fallback); }
+  if (section && meta) mountScene(section, meta, load, fallback);
 </script>
