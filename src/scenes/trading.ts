@@ -143,9 +143,16 @@ export function createScene(canvas: HTMLCanvasElement): SceneAPI {
   const cx = (k: number) => PC.x + (k + 0.5) * PC.w / CN;
   const cy = (v: number) => PC.y + (1 - (v - PMIN) / (PMAX - PMIN)) * PC.h;
   const bandX = (n: number) => V.x + V.w * (0.04 + 0.92 * (n + 0.5) / alive.length);
-  const bandY = () => V.y + V.h * 0.66;
+  const bandY = () => V.y + V.h * 0.76;                 // 검색식 막대 바닥
+  const BH = () => V.h * 0.44;                           // 거래량 막대 최대 높이
+  const TH = 0.6;                                        // 검색식 기준선(막대 높이 비율)
   const rowX = (n: number) => V.x + V.w * (0.05 + 0.9 * (n + 0.5) / cands.length);
-  const rowY = () => V.y + V.h * 0.62;
+  const rowY = () => V.y + V.h * 0.76;                   // 투표 블록 바닥
+  const BLK = () => V.h * (mobile ? 0.06 : 0.065);       // 투표 블록 1칸 높이
+  const VOTE_GAP = 46;
+  // 엔진 아이콘 행렬이 지나간 만큼 쌓인 투표 수(TR-2d)
+  const iconFront = (a6: number) => V.x + V.w * (sm(0.18, 0.62, a6) * 1.3 - 0.15);
+  const shownVotes = (i: number, a6: number) => a6 >= 0.64 ? votes[i] : Math.min(votes[i], clamp(Math.floor((iconFront(a6) - rowX(cand[i])) / VOTE_GAP) + 1, 0, 4));
   const cellPos = (i: number): [number, number] => { const r = i % SYMS.length; return [cellX + (j1[i] - 0.5) * 34, tblY + r * rowH - rowH * 0.3 + (j2[i] - 0.5) * 6]; };
   const enginePos = (i: number, t: number): [number, number] => {
     const a = ph[i] * TAU + t * (0.18 + 0.4 * j1[i]) * (i % 2 ? 1 : -1), r = E.r * (0.12 + 0.88 * Math.sqrt(j2[i]));
@@ -415,8 +422,8 @@ export function createScene(canvas: HTMLCanvasElement): SceneAPI {
       case 2: { const [x, y] = enginePos(i, t); set(x, y, 0.5 + 0.5 * j1[i], i % 5 === 0 ? 3 : mk[i], i % 5 === 0 ? 2 : 1.6); return; }
       case 3: if (fail[i] === 0) set(D.x + (discX[i] - D.x) * 1.3, discY[i] + 14, 0.08, 6); else set(D.x + (discX[i] - D.x) * 0.72, D.y + (discY[i] - D.y) * 0.72, 0.75, mk[i]); return;
       case 4: if (fail[i] < 3) set(D.x + (discX[i] - D.x) * 1.3, discY[i] + 18, fail[i] === 0 ? 0.05 : 0.08, 6); else set(innerX[i], innerY[i], 0.85, mk[i]); return;
-      case 5: if (fail[i] < 3) set(D.x, D.y, 0, 6); else { const lift = fail[i] === 4 ? V.h * 0.26 : 0; set(bandX(band[i]), bandY() - lift, fail[i] === 4 ? 1 : 0.18, fail[i] === 4 ? mk[i] : 6, fail[i] === 4 ? 2.2 : 1.6); } return;
-      case 6: if (cand[i] < 0) set(D.x, D.y, 0, 6); else set(rowX(rank[i]), rowY(), 1, mk[i], 3.2); return;
+      case 5: if (fail[i] < 3) set(D.x, D.y, 0, 6); else if (fail[i] === 4) set(bandX(band[i]), bandY() - rv[i] * BH() - 4, 1, 3, 3); else set(bandX(band[i]), bandY() + 4, 0.25, 6, 1.4); return;
+      case 6: if (cand[i] < 0) set(D.x, D.y, 0, 6); else set(rowX(rank[i]), rowY() - votes[i] * BLK() - 7, 1, 3, 3.6); return;
       case 7: if (cand[i] < 0) set(D.x, D.y, 0, 6); else { const [x, y] = stackPos(i); const g = grade[i]; set(x, y, i === chosen ? 0.75 + 0.25 * Math.sin(t * 5) : 1, g === 0 ? 3 : g === 1 ? 7 : 0, cellB * 0.62); } return;
       case 14: { const [x, y, h] = clockPos(i); const hh = (9 + t / 12 * 24) % 24; let dh = Math.abs(h - hh); dh = Math.min(dh, 24 - dh); const g = 1 - sm(0, 1.4, dh); set(x, y, 0.3 + 0.7 * g, mk[i], 1.6 + g * 1.2); return; }
       default: set(PC.x + PC.w / 2, PC.y + PC.h / 2, 0, 7); return;
@@ -461,22 +468,22 @@ export function createScene(canvas: HTMLCanvasElement): SceneAPI {
       case 5: { // 원판 → 띠, 검색식 빔
         rest(i, 4, t); const x0 = X, y0 = Y, a0 = A;
         if (fail[i] < 3) { set(x0, y0, a0 * (1 - k), 6); return; }
-        const u = q(0, 0.45), bx = bandX(band[i]), by = bandY();
-        let x = lerp(x0, bx, u), y = lerp(y0, by, u), a = lerp(a0, 0.7, u), kk = mk[i], s = 1.6;
+        const u = q(0, 0.4), bx = bandX(band[i]), by = bandY() + 4;
+        let x = lerp(x0, bx, u), y = lerp(y0, by, u), a = lerp(a0, 0.7, u), kk = mk[i], s = 1.8;
         const beam = V.x + V.w * (sm(0.45, 0.95, k) * 1.08 - 0.04);
-        if (bx < beam) { const w = eout(clamp((beam - bx) / (V.w * 0.12), 0, 1)); if (fail[i] === 4) { y -= V.h * 0.26 * w; a = 1; s = 1.6 + 0.6 * w; } else { a = lerp(a, 0.18, w); kk = w > 0.5 ? 6 : kk; } }
+        if (bx < beam) { const w = eout(clamp((beam - bx) / (V.w * 0.1), 0, 1)); if (fail[i] === 4) { y = lerp(by, bandY() - rv[i] * BH() - 4, w); a = 1; s = 1.8 + 1.2 * w; kk = w > 0.4 ? 3 : kk; } else { a = lerp(a, 0.25, w); s = 1.4; kk = w > 0.5 ? 6 : kk; } }
         set(x, y, a, kk, s); return;
       }
       case 6: { // 1차 후보 줄 → 투표 → 재정렬
         rest(i, 5, t); const x0 = X, y0 = Y, a0 = A;
         if (cand[i] < 0) { set(x0, y0, a0 * (1 - sm(0, 0.3, k)), 6); return; }
-        const u = q(0, 0.28), r = sm(0.66, 0.98, k);
-        const xo = rowX(cand[i]), xs = rowX(rank[i]);
-        set(lerp(x0, lerp(xo, xs, eio(r)), u), lerp(y0, rowY(), u), 1, mk[i], lerp(2.2, 3.2, u)); return;
+        const u = q(0, 0.2), r = sm(0.68, 0.98, k);
+        const xo = rowX(cand[i]), xs = rowX(rank[i]), ty = rowY() - shownVotes(i, k) * BLK() - 7;
+        set(lerp(x0, lerp(xo, xs, eio(r)), u), lerp(y0, ty, u), 1, 3, lerp(3, 3.6, u)); return;
       }
       case 7: { // 줄 → 가운데로 떠올라 A·B·C에 쌓인다
         if (cand[i] < 0) { set(D.x, D.y, 0, 6); return; }
-        const [tx, ty] = stackPos(i), x0 = rowX(rank[i]), y0 = rowY();
+        const [tx, ty] = stackPos(i), x0 = rowX(rank[i]), y0 = rowY() - votes[i] * BLK() - 7;
         const m = eio(clamp((k - 0.08 - Math.min(gRank[i], 40) / 40 * 0.4 - grade[i] * 0.04) / 0.45, 0, 1));
         const g = grade[i];
         set(lerp(x0, tx, m), lerp(y0, ty, m) - Math.sin(Math.PI * m) * V.h * 0.16, 1, m > 0.5 ? (g === 0 ? 3 : g === 1 ? 7 : 0) : mk[i], lerp(3.2, cellB * 0.62, m)); return;
@@ -526,27 +533,62 @@ export function createScene(canvas: HTMLCanvasElement): SceneAPI {
     // 검색식 띠: 거래량 막대 + 빔
     const bandA = sm(0.3, 0.5, a5) * (1 - sm(0, 0.3, at(6)));
     if (bandA > 0.01) {
-      const by = bandY(), beam = V.x + V.w * (sm(0.45, 0.95, a5) * 1.08 - 0.04);
+      const by = bandY(), bh = BH(), grow = sm(0.3, 0.5, a5), beam = V.x + V.w * (sm(0.45, 0.95, a5) * 1.08 - 0.04);
+      const thY = by - TH * bh;
+      ctx.lineWidth = mobile ? 1 : 1.4;
       for (const i of alive) {
-        const x = bandX(band[i]), lifted = fail[i] === 4 && x < beam && a5 > 0.45;
-        ctx.strokeStyle = col(lifted ? mk[i] : 6, (lifted ? 0.55 : 0.4) * bandA);
-        ctx.beginPath(); ctx.moveTo(x, by + 4); ctx.lineTo(x, by + 4 + rv[i] * V.h * 0.16 * sm(0.3, 0.5, a5)); ctx.stroke();
+        const x = bandX(band[i]), passed = x < beam && a5 > 0.45, win = fail[i] === 4;
+        ctx.strokeStyle = !passed ? col(10, 0.35 * bandA) : win ? col(3, 0.9 * bandA) : col(6, 0.5 * bandA);
+        ctx.beginPath(); ctx.moveTo(x, by); ctx.lineTo(x, by - rv[i] * bh * grow); ctx.stroke();
       }
-      text('검색식 — 거래량 급증 · 지지·저항선 근접', V.x, by + V.h * 0.22, SANS(12, 600), col(10, bandA));
-      if (a5 > 0.45 && a5 < 1) { ctx.fillStyle = col(3, 0.08); ctx.fillRect(beam - 18, V.y + V.h * 0.25, 36, V.h * 0.6); ctx.strokeStyle = col(3, 0.7); ctx.beginPath(); ctx.moveTo(beam, V.y + V.h * 0.25); ctx.lineTo(beam, V.y + V.h * 0.85); ctx.stroke(); }
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = col(6, bandA); ctx.beginPath(); ctx.moveTo(V.x, by + 0.5); ctx.lineTo(V.x + V.w, by + 0.5); ctx.stroke();
+      ctx.setLineDash([6, 5]); ctx.strokeStyle = col(3, 0.75 * bandA * sm(0.35, 0.5, a5)); ctx.beginPath(); ctx.moveTo(V.x, thY); ctx.lineTo(V.x + V.w, thY); ctx.stroke(); ctx.setLineDash([]);
+      { const la = bandA * sm(0.35, 0.5, a5), f = SANS(mobile ? 11 : 12, 700); ctx.font = f; const tw = ctx.measureText('검색식 기준선').width;
+        ctx.globalAlpha = la; rrect(V.x + V.w - tw - 16, thY - 11, tw + 16, 22, 11); ctx.fillStyle = `rgb(${BG.join(',')})`; ctx.fill(); ctx.strokeStyle = col(3, 0.8); ctx.stroke(); ctx.globalAlpha = 1;
+        text('검색식 기준선', V.x + V.w - 8, thY, f, col(3, la), 'right', 'middle'); }
+      text('막대 = 거래량 급증 · 지지·저항선 근접', V.x, by + 22, SANS(12, 500), col(10, bandA));
+      if (a5 > 0.45 && a5 < 1) { ctx.fillStyle = col(3, 0.07); ctx.fillRect(beam - 22, by - bh - 10, 44, bh + 14); ctx.strokeStyle = col(3, 0.8); ctx.beginPath(); ctx.moveTo(beam, by - bh - 10); ctx.lineTo(beam, by + 4); ctx.stroke(); }
     }
     // 엔진 투표
     const a6 = at(6), voteA = (a6 > 0 ? 1 : 0) * (1 - sm(0, 0.3, at(7)));
     if (voteA > 0.01 && a6 > 0) {
-      const ry = rowY(), lab = ['돌파', '눌림', 'VWAP', '구조'];
-      const ix = V.x + V.w * (sm(0.25, 0.65, a6) * 1.2 - 0.1);
-      if (a6 > 0.22 && a6 < 0.7) lab.forEach((s, n) => { const x = ix - n * 46, y = ry - V.h * 0.28; ctx.fillStyle = col(3, 0.9); ctx.beginPath(); ctx.arc(x, y, 14, 0, TAU); ctx.fill(); text(s, x, y, SANS(9, 700), 'rgba(20,24,30,1)', 'center', 'middle'); });
+      const ry = rowY(), blk = BLK(), bw = Math.max(3, V.w * 0.9 / cands.length * 0.64), lab = ['돌파', '눌림', 'VWAP', '구조'];
+      const ix = iconFront(a6), iy = ry - 4 * blk - 34;
+      const engines = [3, 9, 0, 1];
+      ctx.strokeStyle = col(6, voteA); ctx.beginPath(); ctx.moveTo(V.x, ry + 0.5); ctx.lineTo(V.x + V.w, ry + 0.5); ctx.stroke();
       for (const i of cands) {
-        const x = lerp(rowX(cand[i]), rowX(rank[i]), eio(sm(0.66, 0.98, a6)));
-        const shown = Math.min(votes[i], Math.floor(clamp((ix - rowX(cand[i])) / 46, 0, 4)) + (a6 >= 0.7 ? 4 : 0));
-        for (let v = 0; v < Math.min(votes[i], shown); v++) { ctx.fillStyle = col(3, 0.85 * voteA); ctx.fillRect(x - 1.5, ry - 9 - v * 6, 3, 4); }
+        const x = lerp(rowX(cand[i]), rowX(rank[i]), eio(sm(0.68, 0.98, a6)));
+        const n = shownVotes(i, a6);
+        for (let v = 0; v < n; v++) {
+          const fresh = a6 < 0.64 && v === n - 1 ? clamp(1 - (iconFront(a6) - rowX(cand[i]) - (n - 1) * VOTE_GAP) / VOTE_GAP, 0, 1) : 0;
+          ctx.fillStyle = col(engines[v], (0.75 + 0.25 * fresh) * voteA);
+          const h = blk - 2, y = ry - (v + 1) * blk + 1;
+          ctx.fillRect(x - bw / 2 - fresh * 2, y - fresh * 3, bw + fresh * 4, h);
+        }
       }
-      text('전문 엔진 투표 → 점수순 정렬', V.x, ry + 34, SANS(12, 600), col(10, voteA * sm(0.1, 0.3, a6)));
+      if (a6 > 0.16 && a6 < 0.66) lab.forEach((s, n) => {
+        const x = ix - n * VOTE_GAP, r = mobile ? 12 : 16;
+        ctx.fillStyle = col(engines[n], 0.95); ctx.beginPath(); ctx.arc(x, iy, r, 0, TAU); ctx.fill();
+        text(s, x, iy, SANS(mobile ? 8 : 10, 800), 'rgba(16,20,26,1)', 'center', 'middle');
+        ctx.strokeStyle = col(engines[n], 0.35); ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(x, iy + r); ctx.lineTo(x, ry - 4); ctx.stroke(); ctx.setLineDash([]);
+      });
+      text(a6 < 0.68 ? '전문 엔진 투표 — 엔진이 지나갈 때마다 한 칸씩' : '점수 높은 순으로 정렬', V.x, ry + 22, SANS(12, 600), col(10, voteA * sm(0.05, 0.2, a6)));
+    }
+    // 스캔 단계 표시줄: 지금 단계만 밝게
+    const stripA = sm(0, 0.3, at(3)) * (1 - sm(0, 0.3, at(8)));
+    if (stripA > 0.01) {
+      const steps = ['시총·거래대금', '품질·정지', '검색식', '엔진 투표', '등급'];
+      const cur = clamp((k > 0 ? b + 1 : b) - 3, 0, 4);
+      const sy = V.y - (mobile ? 8 : 22), f = SANS(mobile ? 10 : 13, 700);
+      ctx.font = f; let x = V.x;
+      steps.forEach((s, n) => {
+        const w = ctx.measureText(s).width, c = n === cur ? col(3, stripA) : n < cur ? col(7, 0.55 * stripA) : col(10, 0.45 * stripA);
+        text(s, x, sy, f, c);
+        if (n === cur) { ctx.fillStyle = col(3, stripA); ctx.fillRect(x, sy + 7, w, 2); }
+        x += w + (mobile ? 6 : 12);
+        if (n < steps.length - 1) { text('›', x, sy, SANS(mobile ? 11 : 14, 500), col(10, 0.5 * stripA), 'left'); x += mobile ? 11 : 20; }
+      });
     }
     // A·B·C 라벨
     const a7 = at(7), stA = sm(0.55, 0.9, a7) * (1 - sm(0, 0.3, at(8)));
@@ -555,7 +597,15 @@ export function createScene(canvas: HTMLCanvasElement): SceneAPI {
       ctx.strokeStyle = col(cc, 0.35 * stA); ctx.beginPath(); ctx.moveTo(colX[n] - 6, colBase + cellB); ctx.lineTo(colX[n] + perRow * cellB + 6, colBase + cellB); ctx.stroke();
       text(g, x, colBase + cellB + 30, SANS(mobile ? 20 : 26, 800), col(cc, stA), 'center');
     });
-    if (stA > 0.01 && pos >= 7) { const [x, y] = stackPos(chosen); ctx.strokeStyle = col(3, stA * (0.5 + 0.5 * Math.sin(time * 5))); ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.stroke(); text('최종 후보', x + 14, y - 10, SANS(11, 700), col(3, stA)); }
+    if (stA > 0.01 && pos >= 6.6) {
+      const [x, y] = stackPos(chosen), pulse = 0.5 + 0.5 * Math.sin(time * 5);
+      ctx.strokeStyle = col(3, stA * (0.5 + 0.5 * pulse)); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 10 + 3 * pulse, 0, TAU); ctx.stroke(); ctx.lineWidth = 1;
+      ctx.font = SANS(mobile ? 11 : 13, 800); const tw = ctx.measureText('최종 후보').width, ph = mobile ? 22 : 26;
+      const lx = colX[0] - (mobile ? 24 : 48) - (tw + 20), ly = y - (mobile ? 34 : 50);
+      ctx.strokeStyle = col(3, 0.7 * stA); ctx.beginPath(); ctx.moveTo(x - 9, y - 6); ctx.lineTo(lx + tw + 20, ly + ph / 2); ctx.stroke();
+      ctx.globalAlpha = stA; rrect(lx, ly, tw + 20, ph, ph / 2); ctx.fillStyle = col(3, 1); ctx.fill(); ctx.globalAlpha = 1;
+      text('최종 후보', lx + 10, ly + ph / 2, SANS(mobile ? 11 : 13, 800), `rgba(16,20,26,${stA})`, 'left', 'middle');
+    }
 
     // 가격 차트 (TR-3 ~ TR-4), TR-5a 에서 줄어들며 점으로
     const a8 = at(8), a9 = at(9), a10 = at(10), a11 = at(11), a12 = at(12), a13 = at(13), a14 = at(14);
