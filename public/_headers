@@ -1,0 +1,3 @@
+# 해시가 붙은 빌드 산출물은 1년 캐시
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
