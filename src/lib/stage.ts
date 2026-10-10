@@ -1,5 +1,5 @@
 // 장면 무대: 캔버스 렌더 루프 + 스텝 컨트롤러 + 장 문구·레일 DOM. plan/screens.md §4-4·§4-5.
-// 휴대폰(굵은 포인터·좁은 화면)은 3D를 돌리지 않는다. 스크롤은 브라우저에 맡기고, 스크롤 위치에 맞는 미리 그린 프레임을 그린다(§4-4 대체, 애플 제품 페이지 방식).
+// 휴대폰(굵은 포인터·좁은 화면)은 스크롤을 가로채지 않는다(애플 제품 페이지 방식): 장면을 그 자리에서 그리되 위치는 스크롤에서 읽고, 실시간이 안 되면 미리 그린 프레임으로.
 import { createStep } from './step';
 
 export interface SceneInstance {
@@ -19,10 +19,15 @@ const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matche
 const params = () => new URLSearchParams(location.search);
 export const phoneMode = () => !params().has('capture') && !params().has('webgl') && matchMedia('(pointer: coarse)').matches && innerWidth < 820;
 
-/** 페이지 진입점: 휴대폰이면 프레임 묶음, 아니면 장면 모듈을 불러와 WebGL/캔버스로 */
+/** 페이지 진입점: 휴대폰이면 실시간 장면 + 브라우저 스크롤(안 되면 미리 그린 프레임), 아니면 스텝 컨트롤러 */
 export function mountScene(section: HTMLElement, meta: Meta, load: (() => Promise<SceneModule>) | undefined, fallback: (why: unknown) => void) {
   const name = section.dataset.scene ?? '';
-  if (phoneMode()) { mountSequence(section, name, meta.chapters, meta.durations, fallback); return; }
+  if (phoneMode()) {
+    const seq = () => mountSequence(section, name, meta.chapters, meta.durations, fallback);
+    if (!load || params().has('seq')) { seq(); return; }   // ?seq = 프레임 방식 강제(진단용)
+    load().then(mod => mountScroll(section, mod, meta.chapters, meta.durations, seq)).catch(seq);
+    return;
+  }
   if (!load) { fallback('장면 모듈 없음'); return; }
   load().then(mod => mountStage(section, mod, meta.chapters, meta.durations)).catch(fallback);
 }
@@ -114,8 +119,9 @@ export async function mountStage(section: HTMLElement, mod: SceneModule, chapter
 }
 
 // ---------- 진단 패널(?debug) — 실기기에서 화면 캡처 한 장으로 상태를 보려고 ----------
-export function debugPanel() {
-  if (!params().has('debug')) return undefined;
+let dbgOne: ReturnType<typeof makeDebug> | undefined;
+export function debugPanel() { if (!params().has('debug')) return undefined; return (dbgOne ??= makeDebug()); }
+function makeDebug() {
   const el = document.createElement('pre');
   el.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;z-index:99;margin:0;padding:8px 10px;max-height:46vh;overflow:hidden;background:rgba(0,0,0,.82);color:#9fe;font:10px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;border-radius:8px;pointer-events:none';
   document.body.append(el);
@@ -131,6 +137,116 @@ export function debugPanel() {
   return { set, push };
 }
 
+// ---------- 휴대폰 공용 ----------
+// 세로 배치: 레일 → 그림 띠 → 문구. 장면은 휴대폰 배치(390×720 기준)로 그리고, 그중 시각화 띠(BAND_T~BAND_B, 범례 포함)만 보이게 놓는다.
+// 남는 높이는 띠 위 30%·아래 70%. 키 작은 화면은 띠를 줄여(가운데) 문구 자리를 지킨다. 문구는 띠 바로 아래에서 시작한다(--copy-top).
+const BAND_T = 56, BAND_B = 420, COPY = 236, SKIP = 44, FW = 390, FH = 720;
+type PhoneL = { s: number; x0: number; top: number; bandT: number; bandB: number; railB: number };
+function phoneLayout(stage: HTMLElement, section: HTMLElement): PhoneL {
+  const W = stage.clientWidth || innerWidth, H = stage.clientHeight || innerHeight;
+  const rail = stage.querySelector<HTMLElement>('.rail');
+  const railB = rail ? rail.getBoundingClientRect().bottom - stage.getBoundingClientRect().top : 96;
+  const avail = H - railB - SKIP, band = BAND_B - BAND_T;
+  const s = Math.max(0.62, Math.min(W / FW, (avail - COPY - 12) / band));
+  const extra = Math.max(0, avail - band * s - 12 - COPY);
+  const bandT = railB + 8 + extra * 0.3, bandB = bandT + band * s;
+  section.style.setProperty('--copy-top', `${Math.round(bandB + 12)}px`);
+  return { s, x0: (W - FW * s) / 2, top: bandT - BAND_T * s, bandT, bandB, railB };
+}
+// 휴대폰에서는 끌어 돌리는 조작을 쓰지 않으니 '드래그…' 안내 문장은 뺀다(PC 전용 안내)
+function stripDragNotes(section: HTMLElement) {
+  section.querySelectorAll<HTMLElement>('[data-note]').forEach(el => { if (el.textContent?.includes('드래그')) el.textContent = el.textContent.replace(/\s*[^.]*드래그[^.]*\./, ''); });
+}
+// 스크롤 → 비트 위치. 한 화면 스크롤 = 비트 하나: 앞 72%는 전환, 뒤 28%는 머묾
+const HOLD = 0.28;
+function scrollPos(section: HTMLElement, vh: number, N: number) {
+  const r = section.getBoundingClientRect();
+  const s = Math.max(0, Math.min(N - 1, -r.top / vh)), b = Math.min(N - 1, Math.floor(s)), f = s - b;
+  return b >= N - 1 ? N - 1 : b + Math.min(1, f / (1 - HOLD));
+}
+
+// ---------- 휴대폰: 실시간 장면 + 브라우저 스크롤 ----------
+// 장면을 휴대폰에서도 그 자리에서 그린다(녹화가 아니라 PC와 같은 선명도). 스크롤은 가로채지 않고 위치만 읽는다.
+// 장면 캔버스는 390×720 비율 상자(box)에 넣어 휴대폰 배치를 그대로 쓰고, 상자를 띠 자리에 놓는다.
+// 그림판(WebGL)이 끊기거나 너무 느리면(프레임 간격 중앙값 50ms 넘음) 미리 그린 프레임 방식으로 바꾼다.
+export async function mountScroll(section: HTMLElement, mod: SceneModule, chapters: Chapter[], durations: number[], onFail: (why: unknown) => void) {
+  const stage = section.querySelector<HTMLElement>('[data-stage]')!;
+  const canvas = section.querySelector<HTMLCanvasElement>('canvas')!;
+  const N = durations.length, dbg = debugPanel();
+  section.classList.add('phone', 'live');
+  stripDragNotes(section);
+  (window as unknown as { __capDPR: number }).__capDPR = 2;   // 3D 장면도 휴대폰에서 2배로(글자·선 선명도)
+  const bg = getComputedStyle(document.body).backgroundColor || '#0c1016';
+  const box = document.createElement('div');
+  box.style.cssText = 'position:absolute;left:0;top:0;overflow:hidden';
+  canvas.before(box); box.append(canvas);
+  const fadeT = document.createElement('div'), fadeB = document.createElement('div');
+  for (const f of [fadeB, fadeT]) { f.style.cssText = 'position:absolute;left:0;right:0;pointer-events:none;z-index:1'; box.after(f); }
+  let L = phoneLayout(stage, section);
+  const layout = () => {
+    L = phoneLayout(stage, section);
+    Object.assign(box.style, { left: `${L.x0}px`, top: `${L.top}px`, width: `${FW * L.s}px`, height: `${FH * L.s}px` });
+    const t0 = Math.max(0, L.railB - 6);
+    Object.assign(fadeT.style, { top: '0px', height: `${Math.round(L.bandT + 6)}px`, background: `linear-gradient(${bg} ${Math.round(t0)}px, transparent)` });
+    Object.assign(fadeB.style, { top: `${Math.round(L.bandB - 34)}px`, bottom: '0px', background: `linear-gradient(transparent, ${bg} 42px)` });
+  };
+  layout();
+  let dead = false;
+  const fail = (why: unknown) => {
+    if (dead) return; dead = true;
+    dbg?.push(`실시간 → 프레임: ${why}`);
+    // 새 캔버스(스코프 속성 복사)로 갈아 끼우고 프레임 방식으로
+    const c2 = document.createElement('canvas');
+    for (const a of Array.from(canvas.attributes)) if (a.name.startsWith('data-astro-cid') || a.name === 'aria-hidden') c2.setAttribute(a.name, a.value);
+    box.replaceWith(c2); fadeT.remove(); fadeB.remove();
+    stage.querySelectorAll('canvas').forEach(c => { if (c !== c2) c.remove(); });
+    section.classList.remove('live');
+    onFail(why);
+  };
+  let scene: SceneInstance;
+  try {
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('그림판 끊김'); });
+    scene = mod.createScene(canvas);
+    await scene.ready;
+  } catch (e) { fail(e); return; }
+  if (dead) return;
+  stage.classList.remove('loading');
+
+  const { ui, rails } = makeUI(section, chapters, N);
+  let pos = 0, visible = true;
+  const vh = () => stage.clientHeight || innerHeight;
+  const measure = () => { if (dead) return; const p = scrollPos(section, vh(), N); if (p !== pos) { pos = p; ui(p); } };
+  const anchor = (b: number) => section.getBoundingClientRect().top + scrollY + b * vh();
+  rails.forEach((el, n) => el.addEventListener('click', () => scrollTo({ top: anchor(chapters[n].first), behavior: 'smooth' })));
+  section.querySelector('[data-skip]')?.addEventListener('click', () => scrollTo({ top: anchor(N - 1) + vh(), behavior: 'smooth' }));
+  addEventListener('scroll', measure, { passive: true });
+  addEventListener('resize', () => { if (dead) return; layout(); scene.resize(); measure(); });
+  new IntersectionObserver(es => { visible = es[0].isIntersecting; }, { rootMargin: '100% 0px' }).observe(section);
+  measure(); ui(pos);
+  const ptr0 = { x: 0, y: 0, on: false }, t0 = performance.now(), dts: number[] = [];
+  let last = t0, judged = false;
+  const frame = (now: number) => {
+    if (dead) return;
+    const dt = now - last; last = now;
+    if (visible && !document.hidden) {
+      scene.render(pos, (now - t0) / 1000, ptr0);
+      // 보이는 동안의 처음 4초 프레임 간격으로 판정: 너무 느리면 프레임 방식으로
+      if (!judged) {
+        dts.push(dt);
+        if (dts.length >= 90) {
+          judged = true;
+          const m = dts.slice(15).sort((a, b) => a - b)[(dts.length - 15) >> 1];
+          dbg?.push(`프레임 간격 중앙값 ${m.toFixed(0)}ms`);
+          if (m > 50) { fail(`느림 ${m.toFixed(0)}ms`); return; }
+        }
+      }
+    }
+    if (dbg) dbg.set('pos', `${pos.toFixed(2)} live dt=${dt.toFixed(0)}ms`);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
 // ---------- 휴대폰: 스크롤 위치에 맞춘 프레임(애플 제품 페이지 방식) ----------
 // 스크롤은 브라우저에 그대로 맡긴다(가로채지 않는다). 무대가 고정된 동안 내려간 만큼 비트가 진행되고, 그 위치의 미리 그린 프레임을 캔버스에 그린다.
 // 한 화면 스크롤 = 비트 하나: 앞 72%는 전환, 뒤 28%는 그 비트에 머문다(글을 읽을 틈).
@@ -140,29 +256,18 @@ export function mountSequence(section: HTMLElement, name: string, chapters: Chap
   const canvas = section.querySelector<HTMLCanvasElement>('canvas')!;
   const N = durations.length, base = `/scenes/seq/${name}`;
   const dbg = debugPanel();
-  section.classList.add('seq');
-  // 프레임에서는 끌어 돌릴 수 없으니 '드래그…' 안내 문장은 뺀다(PC 전용 안내)
-  section.querySelectorAll<HTMLElement>('[data-note]').forEach(el => { if (el.textContent?.includes('드래그')) el.textContent = el.textContent.replace(/\s*[^.]*드래그[^.]*\./, ''); });
+  section.classList.add('phone', 'seq');
+  stripDragNotes(section);
   // '동작 줄이기'가 켜져 있어도 정지 화면으로 바꾸지 않는다 — 스크롤한 만큼만 움직이는(사용자가 직접 넘기는) 화면이라 저절로 움직이는 모션이 아니다.
   // (아이폰에서 이 설정이 켜진 기기는 계속 정지 사진만 보이던 원인, 2026-10-11)
   const g = canvas.getContext('2d')!;
   const bg = getComputedStyle(document.body).backgroundColor || '#0c1016';
   let W = 1, H = 1, DPR = 1;
-  // 세로 배치: 레일 → 그림 띠 → 문구. 그림은 프레임의 시각화 띠(프레임 좌표 BAND_T~BAND_B, 범례 포함)만 보이게 놓고, 남는 높이는 위 30%·아래 70%로 나눈다.
-  // 키 작은 화면은 띠를 줄여(가운데 정렬, 양옆은 배경으로 녹임) 문구 자리를 지킨다. 문구는 띠 바로 아래에서 시작한다(--copy-top).
-  const BAND_T = 56, BAND_B = 420, COPY = 236, SKIP = 44, FW = 390, FH = 720;
-  const L = { s: 1, x0: 0, top: 0, bandT: 0, bandB: 0, railB: 96 };
-  const rail = stage.querySelector<HTMLElement>('.rail');
+  let L = phoneLayout(stage, section);
   const resize = () => {
     W = stage.clientWidth || innerWidth; H = stage.clientHeight || innerHeight; DPR = Math.min(2, devicePixelRatio || 1);
     canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
-    L.railB = rail ? rail.getBoundingClientRect().bottom - stage.getBoundingClientRect().top : 96;
-    const avail = H - L.railB - SKIP, band = BAND_B - BAND_T;
-    L.s = Math.max(0.62, Math.min(W / FW, (avail - COPY - 12) / band));
-    const extra = Math.max(0, avail - band * L.s - 12 - COPY);
-    L.bandT = L.railB + 8 + extra * 0.3; L.bandB = L.bandT + band * L.s;
-    L.top = L.bandT - BAND_T * L.s; L.x0 = (W - FW * L.s) / 2;
-    section.style.setProperty('--copy-top', `${Math.round(L.bandB + 12)}px`);
+    L = phoneLayout(stage, section);
     dirty = true;
   };
 
@@ -199,14 +304,8 @@ export function mountSequence(section: HTMLElement, name: string, chapters: Chap
   }
 
   // 스크롤 → 위치
-  const HOLD = 0.28;
   let pos = 0;
-  const measure = () => {
-    const r = section.getBoundingClientRect(), vh = H || innerHeight;
-    const s = Math.max(0, Math.min(N - 1, -r.top / vh)), b = Math.min(N - 1, Math.floor(s)), f = s - b;
-    const p = b >= N - 1 ? N - 1 : b + Math.min(1, f / (1 - HOLD));
-    if (p !== pos) { pos = p; dirty = true; ui(p); }
-  };
+  const measure = () => { const p = scrollPos(section, H || innerHeight, N); if (p !== pos) { pos = p; dirty = true; ui(p); } };
   const cur = () => (idx ? pos * idx.per : 0);
 
   // 그리기: resize 에서 정한 배치대로. 위·아래(·양옆)는 배경으로 녹인다
