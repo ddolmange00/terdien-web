@@ -1,0 +1,155 @@
+// 스텝 컨트롤러(STEP) — plan/screens.md §4-4. 스크롤 한 번 = 한 비트.
+// 장면 섹션 높이 = 비트 수 × 무대 높이, 비트마다 스크롤 앵커가 있다(스크롤바·앵커 링크가 그대로 동작).
+// 무대가 고정된 동안에만 휠·터치·키 입력을 가로채고, 첫·마지막 비트에서 바깥 방향 입력은 일반 스크롤로 놓는다.
+
+export interface StepOptions {
+  section: HTMLElement;          // 높이를 갖는 장면 섹션
+  stage: HTMLElement;            // sticky 무대
+  durations: number[];           // durations[b] = 비트 b-1 → b 전환 길이(초), durations[0] = 0
+  onPos: (pos: number) => void;  // 연속 위치(비트 b + 진행 k)
+  onBeat?: (beat: number) => void;
+}
+
+export interface StepController {
+  goTo(beat: number, quick?: boolean): void;
+  skip(): void;
+  get beat(): number;
+}
+
+const WHEEL_STEP = 40, SWIPE_STEP = 40, INERTIA_MS = 180, REVERSE_SPEED = 1.6;
+
+export function createStep(o: StepOptions): StepController {
+  const N = o.durations.length;
+  let cur = 0, pos = 0;
+  let anim: { from: number; to: number; t0: number; dur: number } | null = null;
+  let queued = 0;                 // 같은 방향 예약 1회(+1/-1)
+  let acc = 0, accT = 0, lastWheel = 0, guard = false, active = false, syncing = false;
+
+  const vh = () => o.stage.clientHeight || innerHeight;
+  const top = () => o.section.getBoundingClientRect().top + scrollY;
+  const anchor = (b: number) => top() + b * vh();
+  const setPos = (p: number) => { pos = p; o.onPos(p); };
+
+  function sync() {
+    syncing = true;
+    scrollTo({ top: Math.round(anchor(cur)), behavior: 'instant' as ScrollBehavior });
+    requestAnimationFrame(() => { syncing = false; });
+  }
+
+  function start(to: number, quick = false) {
+    to = Math.max(0, Math.min(N - 1, to));
+    if (to === cur && !anim) return;
+    const from = anim ? pos : cur;
+    let dur: number;
+    if (quick) dur = 0.6;
+    else if (Math.abs(to - from) <= 1.0001) {
+      const span = o.durations[Math.max(Math.ceil(from), Math.ceil(to))] || 1;
+      dur = (to < from ? span / REVERSE_SPEED : span) * Math.abs(to - from);
+    } else dur = 0.6;
+    anim = { from, to, t0: performance.now(), dur: Math.max(0.12, dur) * 1000 };
+    cur = to;
+    o.onBeat?.(cur);
+  }
+
+  function step(dir: 1 | -1) {
+    if (anim) {
+      const goingUp = anim.to > anim.from;
+      if ((dir > 0) === goingUp) { queued = dir; return; }     // 같은 방향 → 1회 예약
+      start(dir > 0 ? Math.ceil(pos) : Math.floor(pos));        // 반대 방향 → 그 자리에서 되감기
+      queued = 0; return;
+    }
+    start(cur + dir);
+  }
+
+  function tick(now: number) {
+    if (anim) {
+      const k = Math.min(1, (now - anim.t0) / anim.dur);
+      setPos(anim.from + (anim.to - anim.from) * k);
+      if (k >= 1) {
+        anim = null; setPos(cur); sync();
+        if (queued) { const q = queued; queued = 0; start(cur + q); }
+      }
+    }
+    if (guard && !anim && now - lastWheel > INERTIA_MS) guard = false;
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  function measure() {
+    const r = o.section.getBoundingClientRect();
+    const was = active;
+    active = r.top <= 1 && r.bottom >= vh() - 1;
+    if (!active && !anim) {
+      const b = r.top > 0 ? 0 : N - 1;                       // 위에 있으면 첫 비트, 지나갔으면 마지막 비트
+      if (b !== cur) { cur = b; setPos(b); o.onBeat?.(b); }
+    }
+    if (active && !was) { guard = true; lastWheel = performance.now(); }   // 들어오는 관성은 무시하고 비트에 맞춘다
+    if (active && !anim && !syncing) {
+      const b = Math.max(0, Math.min(N - 1, Math.round(-r.top / vh())));
+      if (b !== cur) { cur = b; setPos(b); o.onBeat?.(b); }     // 스크롤바·앵커 점프 → 가장 가까운 비트(전환 생략)
+      if (!guard && Math.abs(-r.top - cur * vh()) > 2) sync();
+    }
+  }
+  addEventListener('scroll', measure, { passive: true });
+  addEventListener('resize', () => { measure(); if (active && !anim) sync(); });
+  measure();
+
+  const releasing = (dir: number) => !anim && !guard && ((cur === 0 && dir < 0) || (cur === N - 1 && dir > 0));
+
+  addEventListener('wheel', e => {
+    if (!active) return;
+    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * vh() : e.deltaY;
+    const dir = Math.sign(dy) as 1 | -1;
+    if (!dir) return;
+    if (releasing(dir)) return;                               // 끝에서 바깥 방향 → 일반 스크롤
+    e.preventDefault();
+    const now = performance.now(), gap = now - lastWheel;
+    lastWheel = now;
+    if (guard && gap <= INERTIA_MS) return;                  // 관성 꼬리: 180ms 끊기기 전까지는 같은 몸짓
+    guard = false;                                           // 끊긴 뒤 들어온 입력 = 새 몸짓(전환 중이면 예약·되감기)
+    if (now - accT > 200) acc = 0;
+    acc += dy; accT = now;
+    if (Math.abs(acc) >= WHEEL_STEP) { acc = 0; guard = true; step(dir); }
+  }, { passive: false });
+
+  let ty = 0, tActive = false;
+  addEventListener('touchstart', e => { ty = e.touches[0].clientY; tActive = active; }, { passive: true });
+  addEventListener('touchmove', e => {
+    if (!tActive || !active) return;
+    const dir = Math.sign(ty - e.touches[0].clientY);
+    if (dir && releasing(dir)) return;
+    e.preventDefault();
+  }, { passive: false });
+  addEventListener('touchend', e => {
+    if (!tActive || !active) return;
+    const dy = ty - e.changedTouches[0].clientY;
+    if (Math.abs(dy) < SWIPE_STEP) return;
+    const dir = Math.sign(dy) as 1 | -1;
+    if (releasing(dir)) return;
+    step(dir);
+  });
+
+  addEventListener('keydown', e => {
+    if (!active || e.altKey || e.ctrlKey || e.metaKey) return;
+    const t = e.target as HTMLElement;
+    if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+    let dir = 0;
+    if (e.key === 'ArrowDown' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) dir = 1;
+    if (e.key === 'ArrowUp' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) dir = -1;
+    if (!dir || releasing(dir)) return;
+    e.preventDefault();
+    if (!e.repeat) step(dir as 1 | -1);
+  });
+
+  return {
+    goTo(beat: number, quick = true) {
+      if (!active) { scrollTo({ top: anchor(0), behavior: 'instant' as ScrollBehavior }); measure(); }
+      queued = 0; start(beat, quick);
+    },
+    skip() {
+      anim = null; queued = 0;
+      scrollTo({ top: Math.round(top() + o.section.offsetHeight - vh() + 2), behavior: 'smooth' });
+    },
+    get beat() { return cur; },
+  };
+}

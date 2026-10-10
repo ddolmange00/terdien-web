@@ -1,0 +1,33 @@
+---
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+
+interface Props { title: string; description: string; bare?: boolean }
+const { title, description, bare = false } = Astro.props;
+const full = title === 'TERDIEN' ? 'TERDIEN' : `${title} — TERDIEN`;
+---
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{full}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={full} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#0c1016" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="view-transition" content="same-origin" />
+    <link rel="stylesheet" href="/fonts/pretendard/pretendard.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,700&display=swap" />
+  </head>
+  <body>
+    {!bare && <Header />}
+    <slot />
+    {!bare && <Footer />}
+  </body>
+</html>

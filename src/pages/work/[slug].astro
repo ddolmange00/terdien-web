@@ -1,0 +1,74 @@
+---
+// 프로젝트 전용 페이지 — P-1 장면 · P-2 결과 · P-4 만든 방법 · P-5 다음 프로젝트 (plan/screens.md §5-3)
+import Base from '../../layouts/Base.astro';
+import Poster from '../../components/Poster.astro';
+import SceneStage from '../../components/SceneStage.astro';
+import { allProjects, nextProject, type Project } from '../../lib/projects';
+import { TRADING } from '../../scenes/trading.meta';
+
+export function getStaticPaths() {
+  return allProjects().map(p => ({ params: { slug: p.slug }, props: { p } }));
+}
+interface Props { p: Project }
+const { p } = Astro.props;
+const next = nextProject(p.slug);
+const SCENES: Record<string, typeof TRADING> = { trading: TRADING };
+const meta = p.scene ? SCENES[p.scene] : undefined;
+---
+<Base title={p.title} description={`${p.title} — ${p.oneLiner}`}>
+  <main style={`--pc:${p.accent}`}>
+    <header class="intro wrap">
+      <p class="cat">{p.status} · {p.year}</p>
+      <h1>{p.title}</h1>
+      <p class="one">{p.oneLiner}</p>
+    </header>
+
+    {meta
+      ? <SceneStage chapters={meta.chapters} beats={meta.durations.length} title={p.title} />
+      : <div class="wrap nos"><Poster p={p} big /><p class="soon">시연 장면을 준비하고 있습니다.</p></div>}
+
+    <section class="facts wrap" aria-label="결과">
+      <ul>{p.facts.map(f => <li>{f}</li>)}</ul>
+    </section>
+
+    <section class="how wrap" aria-label="만든 방법">
+      <p><span>역할</span>{p.role}</p>
+      <ul class="stack">{p.stack.map(s => <li>{s}</li>)}</ul>
+    </section>
+
+    <a class="next" href={`/work/${next.slug}`}>
+      <div class="wrap">
+        <p class="cat">다음 프로젝트</p>
+        <h2>{next.title} →</h2>
+      </div>
+    </a>
+  </main>
+</Base>
+
+<style>
+  .intro { padding-block: calc(130px + env(safe-area-inset-top, 0px)) 48px; }
+  .intro h1 { font-size: clamp(36px, 6vw, 84px); letter-spacing: -0.045em; margin: 10px 0 14px; }
+  .cat { font-size: 13px; color: var(--muted); }
+  .one { font-size: clamp(17px, 1.8vw, 22px); color: var(--muted); max-width: 32em; }
+  .nos { padding-bottom: 40px; }
+  .soon { margin-top: 14px; color: var(--muted); font-size: 14px; }
+  .facts { padding-block: clamp(64px, 9vw, 120px) 24px; }
+  .facts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border-top: 1px solid var(--line); }
+  .facts li { padding: 18px 0; border-bottom: 1px solid var(--line); font-size: clamp(18px, 2vw, 24px); font-weight: 600; letter-spacing: -0.03em; }
+  .how { padding-block: 32px clamp(64px, 8vw, 104px); display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; color: var(--muted); }
+  .how span { color: var(--fg); margin-right: 12px; font-weight: 600; }
+  .stack { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .stack li { font-size: 13px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; }
+  .next { display: block; border-top: 1px solid var(--line); padding-block: clamp(56px, 8vw, 104px); transition: background 0.5s; }
+  .next:hover { background: color-mix(in srgb, var(--pc) 8%, transparent); }
+  .next h2 { font-size: clamp(28px, 4.4vw, 60px); margin-top: 10px; }
+</style>
+
+<script>
+  import { mountStage } from '../../lib/stage';
+  import { TRADING } from '../../scenes/trading.meta';
+  const section = document.querySelector<HTMLElement>('[data-scene]');
+  if (section && location.pathname.replace(/\/$/, '').endsWith('/trading')) {
+    import('../../scenes/trading').then(mod => mountStage(section, mod, TRADING.chapters, TRADING.durations));
+  }
+</script>

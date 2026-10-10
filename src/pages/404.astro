@@ -1,0 +1,16 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="404" description="찾는 페이지가 없습니다.">
+  <main class="wrap nf">
+    <p class="code">404</p>
+    <h1>찾는 페이지가 없습니다</h1>
+    <p><a href="/">홈</a> · <a href="/#work">작업</a></p>
+  </main>
+</Base>
+<style>
+  .nf { min-height: 80svh; display: grid; align-content: center; gap: 16px; }
+  .code { font-family: var(--mark); font-stretch: 125%; font-weight: 700; font-size: clamp(80px, 18vw, 220px); line-height: 1; color: var(--line); }
+  h1 { font-size: clamp(24px, 3vw, 36px); }
+  a { border-bottom: 1px solid var(--line); }
+</style>

@@ -1,0 +1,177 @@
+---
+import Base from '../layouts/Base.astro';
+import Poster from '../components/Poster.astro';
+import { allProjects, CATEGORIES } from '../lib/projects';
+
+const projects = allProjects();
+const featured = projects.filter(p => p.featured);
+const rest = projects.filter(p => !p.featured);
+const catLabel = Object.fromEntries(CATEGORIES.map(c => [c.id, c.label]));
+---
+<Base title="TERDIEN" description="TERDIEN — 아이디어를 현실로. 자동매매, AI 녹조 탐지, 비행 기록 앱, 문명 시뮬레이션을 만듭니다.">
+  <main>
+    <!-- H-1 히어로 -->
+    <section class="hero" aria-label="소개">
+      <canvas class="field" aria-hidden="true" data-field></canvas>
+      <div class="wrap hero-in">
+        <h1 class="word" data-word>TERDIEN</h1>
+        <p class="lead">아이디어를 현실로.</p>
+      </div>
+      <a class="down" href="#work">작업 보기</a>
+    </section>
+
+    <!-- H-2 프로젝트 목록 -->
+    <section class="work wrap" id="work" aria-labelledby="work-title">
+      <div class="work-head">
+        <h2 id="work-title">작업</h2>
+        <div class="chips" role="group" aria-label="분야 필터" data-chips>
+          {CATEGORIES.map(c => <button type="button" data-cat={c.id} aria-pressed={c.id === 'all' ? 'true' : 'false'}>{c.label}</button>)}
+        </div>
+      </div>
+
+      <ol class="feat" data-list>
+        {featured.map((p, i) => (
+          <li data-cat={p.category}>
+            <a class="row" href={`/work/${p.slug}`} data-go={p.slug}>
+              <span class="num tnum">{String(i + 1).padStart(2, '0')}</span>
+              <Poster p={p} big />
+              <div class="meta">
+                <p class="cat">{catLabel[p.category]} · {p.status}</p>
+                <h3>{p.title}</h3>
+                <p class="one">{p.oneLiner}</p>
+                {p.badges.length > 0 && <ul class="badges">{p.badges.map(b => <li>{b}</li>)}</ul>}
+                <span class="more">{p.scene ? '시연 보기' : '자세히 보기'} →</span>
+              </div>
+            </a>
+          </li>
+        ))}
+      </ol>
+
+      <ul class="grid" data-list>
+        {rest.map(p => (
+          <li data-cat={p.category}>
+            <a class="card" href={`/work/${p.slug}`} data-go={p.slug}>
+              <Poster p={p} />
+              <p class="cat">{catLabel[p.category]} · {p.status}</p>
+              <h3>{p.title}</h3>
+              <p class="one">{p.oneLiner}</p>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p class="empty" hidden data-empty>이 분야의 작업은 준비 중입니다. <button type="button" data-cat-reset>전체 보기</button></p>
+    </section>
+
+    <!-- H-3 일하는 방식 맛보기 -->
+    <section class="how wrap" aria-labelledby="how-title">
+      <svg class="how-line" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true" data-line>
+        <path d="M0 80 C 200 80, 260 30, 420 34 S 680 96, 820 70 S 1060 24, 1200 40" />
+        <circle cx="420" cy="34" r="5" /><circle cx="820" cy="70" r="5" /><circle cx="1200" cy="40" r="5" />
+      </svg>
+      <div class="how-row">
+        <h2 id="how-title">혼자지만 체계적인 시스템으로 작업합니다.</h2>
+        <a class="how-go" href="/how">일하는 방식 →</a>
+      </div>
+      <ul class="how-tags"><li>서재</li><li>검수</li><li>관제</li></ul>
+    </section>
+  </main>
+</Base>
+
+<style>
+  .hero { position: relative; min-height: 92svh; display: grid; align-items: end; padding-block: 120px 96px; overflow: hidden; }
+  .field { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hero-in { position: relative; }
+  .word {
+    font-family: var(--mark); font-weight: 700; font-stretch: 125%;
+    font-size: clamp(56px, 13vw, 210px); letter-spacing: 0.04em; line-height: 0.95;
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    transition: transform 0.6s var(--ease-out);
+    background: linear-gradient(180deg, #f4f6f9 0%, #b9c3cf 55%, #7d8a99 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .lead { margin-top: 18px; font-size: clamp(20px, 2.4vw, 30px); font-weight: 600; color: var(--muted); letter-spacing: -0.03em; }
+  .down { position: absolute; right: var(--gutter); bottom: 36px; font-size: 13px; color: var(--muted); }
+  .down:hover { color: var(--fg); }
+
+  .work { padding-block: clamp(64px, 9vw, 120px); }
+  .work-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 40px; }
+  .work-head h2 { font-size: clamp(32px, 4vw, 52px); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips button { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 6px 14px; font-size: 14px; color: var(--muted); cursor: pointer; transition: color .3s, border-color .3s, background .3s; }
+  .chips button[aria-pressed='true'] { color: var(--bg); background: var(--fg); border-color: var(--fg); }
+
+  .feat { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(28px, 4vw, 56px); }
+  .row { display: grid; grid-template-columns: 56px minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(16px, 3vw, 40px); align-items: center; }
+  .num { align-self: start; font-size: 14px; color: var(--muted); padding-top: 6px; }
+  .meta h3 { font-size: clamp(24px, 2.8vw, 38px); margin: 8px 0 10px; }
+  .cat { font-size: 13px; color: var(--muted); }
+  .one { color: var(--muted); font-size: 16px; max-width: 30em; }
+  .badges { list-style: none; padding: 0; margin: 16px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .badges li { font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); color: var(--accent); }
+  .more { display: inline-block; margin-top: 22px; font-size: 14px; color: var(--fg); border-bottom: 1px solid var(--line); padding-bottom: 2px; transition: border-color .3s; }
+  .row:hover .more { border-color: var(--accent); }
+
+  .grid { list-style: none; margin: clamp(56px, 7vw, 96px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 32px 24px; }
+  .card h3 { font-size: 20px; margin: 4px 0 6px; }
+  .card .cat { margin-top: 14px; }
+  .card .one { font-size: 15px; }
+  .empty { color: var(--muted); }
+  .empty button { background: none; border: 0; color: var(--fg); text-decoration: underline; cursor: pointer; }
+  li[hidden] { display: none; }
+
+  .how { padding-block: clamp(48px, 7vw, 96px) clamp(64px, 8vw, 112px); }
+  .how-line { width: 100%; height: 90px; overflow: visible; }
+  .how-line path { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 1600; stroke-dashoffset: 1600; transition: stroke-dashoffset 2.2s var(--ease-io); vector-effect: non-scaling-stroke; }
+  .how-line circle { fill: var(--bg); stroke: var(--accent); stroke-width: 1.5; opacity: 0; transition: opacity .6s 1.6s; vector-effect: non-scaling-stroke; }
+  .how-line.on path { stroke-dashoffset: 0; }
+  .how-line.on circle { opacity: 1; }
+  .how-row { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px; margin-top: 28px; }
+  .how-row h2 { font-size: clamp(24px, 3vw, 40px); max-width: 18em; }
+  .how-go { font-size: 15px; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+  .how-go:hover { border-color: var(--accent); }
+  .how-tags { list-style: none; padding: 0; margin: 18px 0 0; display: flex; gap: 18px; color: var(--muted); font-size: 14px; }
+
+  @media (max-width: 760px) {
+    .row { grid-template-columns: 1fr; gap: 14px; }
+    .num { display: none; }
+  }
+</style>
+
+<script>
+  import { mountHeroField } from '../lib/hero';
+  mountHeroField(document.querySelector('[data-field]') as HTMLCanvasElement, document.querySelector('[data-word]') as HTMLElement);
+
+  // WRK-FLT-001 분야 필터 — FLIP 이동, 선택은 주소 해시(#work-<cat>)
+  const chips = [...document.querySelectorAll<HTMLButtonElement>('[data-chips] button')];
+  const items = [...document.querySelectorAll<HTMLLIElement>('[data-list] > li')];
+  const empty = document.querySelector<HTMLElement>('[data-empty]')!;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function apply(cat: string, push = true) {
+    const first = new Map(items.map(el => [el, el.getBoundingClientRect()]));
+    chips.forEach(c => c.setAttribute('aria-pressed', String(c.dataset.cat === cat)));
+    let shown = 0;
+    items.forEach(el => { const on = cat === 'all' || el.dataset.cat === cat; el.hidden = !on; if (on) shown++; });
+    empty.hidden = shown > 0;
+    if (push) history.replaceState(null, '', cat === 'all' ? '#work' : `#work-${cat}`);
+    if (reduce) return;
+    items.forEach(el => {
+      if (el.hidden) return;
+      const a = first.get(el)!, b = el.getBoundingClientRect();
+      const dx = a.left - b.left, dy = a.top - b.top;
+      if (a.width === 0) { el.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 400, easing: 'cubic-bezier(.16,1,.3,1)' }); return; }
+      if (dx || dy) el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 400, easing: 'cubic-bezier(.16,1,.3,1)' });
+    });
+  }
+  chips.forEach(c => c.addEventListener('click', () => apply(c.dataset.cat!)));
+  document.querySelector('[data-cat-reset]')?.addEventListener('click', () => apply('all'));
+  const m = location.hash.match(/^#work-([a-z-]+)$/);
+  if (m && chips.some(c => c.dataset.cat === m[1])) apply(m[1], false);
+
+  // 맛보기 선: 화면에 들어오면 그린다
+  const line = document.querySelector('[data-line]')!;
+  new IntersectionObserver(es => es.forEach(e => e.isIntersecting && line.classList.add('on')), { threshold: 0.4 }).observe(line);
+
+  // HOM-LIST-001: 포인터를 올리면 장면 모듈을 미리 불러온다
+  document.querySelectorAll<HTMLAnchorElement>('[data-go="trading"]').forEach(a =>
+    a.addEventListener('pointerenter', () => import('../scenes/trading'), { once: true }));
+</script>

@@ -1,0 +1,41 @@
+// 프로젝트 = src/content/projects/*.md 파일 하나. 파일을 더하면 홈 목록과 /work/<slug> 가 자동으로 생긴다(명세 AC-7).
+export interface Project {
+  slug: string;
+  title: string;
+  oneLiner: string;
+  category: 'trading' | 'ai-data' | 'app' | 'game' | 'tool';
+  status: string;
+  badges: string[];
+  featured: boolean;
+  order: number;
+  year: number;
+  accent: string;
+  poster?: string;
+  scene?: string | null;
+  facts: string[];
+  role: string;
+  stack: string[];
+}
+
+export const CATEGORIES: { id: Project['category'] | 'all'; label: string }[] = [
+  { id: 'all', label: '전체' },
+  { id: 'trading', label: '트레이딩' },
+  { id: 'ai-data', label: 'AI·데이터' },
+  { id: 'app', label: '앱' },
+  { id: 'game', label: '게임' },
+  { id: 'tool', label: '도구' },
+];
+
+const files = import.meta.glob<{ frontmatter: Project }>('../content/projects/*.md', { eager: true });
+
+export function allProjects(): Project[] {
+  return Object.values(files)
+    .map(f => f.frontmatter)
+    .sort((a, b) => Number(b.featured) - Number(a.featured) || a.order - b.order || b.year - a.year);
+}
+
+export function nextProject(slug: string): Project {
+  const list = allProjects();
+  const i = list.findIndex(p => p.slug === slug);
+  return list[(i + 1) % list.length];
+}

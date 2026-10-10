@@ -1,0 +1,14 @@
+{
+  "name": "terdien-web",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev --port 4330",
+    "build": "astro build",
+    "preview": "astro preview --port 4330",
+    "fonts": "node scripts/fetch-pretendard.mjs"
+  },
+  "dependencies": {
+    "astro": "7.3.4"
+  }
+}

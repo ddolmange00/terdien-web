@@ -1,0 +1,26 @@
+---
+// /how — R3 에서 장면(HW-1~4)으로 채운다. 지금은 요지만.
+import Base from '../layouts/Base.astro';
+---
+<Base title="일하는 방식" description="TERDIEN이 일하는 방식 — 지시, 역할 분담, 따로 검수, 서재에 축적.">
+  <main class="wrap how">
+    <p class="cat">일하는 방식</p>
+    <h1>혼자지만 체계적인 시스템으로 작업합니다.</h1>
+    <ol>
+      <li><b>지시</b> 하나의 지시를 역할별 작업으로 나눕니다.</li>
+      <li><b>검수</b> 만든 것과 확인하는 것을 따로 둡니다.</li>
+      <li><b>서재</b> 배운 것을 서재에 쌓아 다음 일에 씁니다.</li>
+      <li><b>관제</b> 모든 프로젝트를 한 화면에서 봅니다.</li>
+    </ol>
+    <p class="soon">장면을 준비하고 있습니다.</p>
+  </main>
+</Base>
+<style>
+  .how { padding-block: calc(140px + env(safe-area-inset-top, 0px)) 80px; }
+  .cat { font-size: 13px; color: var(--muted); }
+  h1 { font-size: clamp(32px, 5vw, 64px); margin: 12px 0 40px; max-width: 14em; }
+  ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 0; border-top: 1px solid var(--line); }
+  li { padding: 18px 0; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 18px; }
+  li b { color: var(--fg); margin-right: 16px; }
+  .soon { margin-top: 24px; color: var(--muted); font-size: 14px; }
+</style>
