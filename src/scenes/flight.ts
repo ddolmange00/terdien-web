@@ -543,7 +543,7 @@ export function createScene(canvas: HTMLCanvasElement) {
     const bw = mobile ? V.w - 24 : Math.min(V.w * 0.62, 560), bx = mobile ? V.x + 12 : V.x + 6, by = mobile ? V.y + V.h + 54 : V.y + V.h - 46, bh = mobile ? 8 : 10;
     const full = T_END, f = (m: number) => bx + (bw * clamp(m, 0, full)) / full;
     g.globalAlpha = a;
-    g.fillStyle = 'rgba(12,16,22,.78)'; rr(bx - 12, by - (mobile ? 40 : 52), bw + 24, (mobile ? 64 : 82), 12); g.fill();
+    g.fillStyle = 'rgba(12,16,22,.78)'; rr(bx - 12, by - (mobile ? 40 : 52), bw + 24, (mobile ? 72 : 96), 12); g.fill();
     g.fillStyle = alpha(LINE, 1); rr(bx, by, bw, bh, bh / 2); g.fill();
     // 주간
     g.save(); rr(bx, by, bw, bh, bh / 2); g.clip();
@@ -558,7 +558,7 @@ export function createScene(canvas: HTMLCanvasElement) {
     // 계기 줄(막대 위)
     if (tot > T_INSTR_ON) { g.strokeStyle = INSTRC; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(f(T_INSTR_ON), by - 7); g.lineTo(f(Math.min(tot, T_INSTR_OFF)), by - 7); g.stroke(); g.lineCap = 'butt'; }
     // 일몰 기준 눈금
-    const sx = f(T_SUNSET); g.setLineDash([3, 3]); g.strokeStyle = alpha(FG, 0.55); g.lineWidth = 1; g.beginPath(); g.moveTo(sx, by - 16); g.lineTo(sx, by + bh + 6); g.stroke(); g.setLineDash([]);
+    const sx = f(T_SUNSET); { const lg = g.createLinearGradient(0, by - 16, 0, by + bh + 6); lg.addColorStop(0, alpha(FG, 0)); lg.addColorStop(0.35, alpha(FG, 0.6)); lg.addColorStop(1, alpha(FG, 0.15)); g.fillStyle = lg; g.fillRect(sx - 0.75, by - 16, 1.5, bh + 22); }
     const fs = mobile ? 9 : 11;
     g.font = SANS(fs, 500); g.textBaseline = 'alphabetic'; g.textAlign = 'center'; g.fillStyle = MUTED; g.fillText('일몰 기준', sx, by - 20);
     // 범례 + 태양 고도

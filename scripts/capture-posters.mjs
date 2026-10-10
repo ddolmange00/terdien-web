@@ -1,5 +1,5 @@
 // 장면의 대표 비트를 찍어 포스터(목록 카드 16:10)와 링크 미리보기(og 1.91:1)를 만든다.
-// 사용: (preview 서버를 띄운 뒤) node scripts/capture-posters.mjs <base-url> [playwright index.mjs 경로]
+// 사용: (preview 서버를 띄운 뒤) node scripts/capture-posters.mjs <base-url> [playwright index.mjs 경로]  — ONLY=slug,slug 로 일부만
 // 장면 UI(문구·레일·건너뛰기)는 숨기고 시각화 영역(V)만 잘라 찍는다.
 import fs from 'node:fs';
 const [base = 'http://localhost:4330', pwPath] = process.argv.slice(2);
@@ -10,7 +10,8 @@ const SHOTS = [
   { slug: 'algae', beat: 5 },
   { slug: 'flight-log', beat: 5 },
   { slug: 'civilization', beat: 3 },
-];
+  { slug: 'optiframe', beat: 4 },
+].filter(s => !process.env.ONLY || process.env.ONLY.split(',').includes(s.slug));
 fs.mkdirSync('public/posters', { recursive: true }); fs.mkdirSync('public/og', { recursive: true });
 const browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', args: ['--use-angle=d3d11', '--enable-gpu'] });
 for (const s of SHOTS) {

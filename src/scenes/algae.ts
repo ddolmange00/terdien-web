@@ -467,8 +467,8 @@ export function createScene(canvas: HTMLCanvasElement) {
   const pathMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false, depthTest: false });
   const pathLine = new THREE.Line(pathGeo, pathMat); pathLine.renderOrder = 50; scene.add(pathLine);
   const fpGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-FW / 2, 0, -FH / 2), new THREE.Vector3(FW / 2, 0, -FH / 2), new THREE.Vector3(FW / 2, 0, FH / 2), new THREE.Vector3(-FW / 2, 0, FH / 2)]);
-  const fpMat = new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 1.6, gapSize: 1.1, transparent: true, opacity: 0, depthWrite: false });
-  const footprint = new THREE.LineLoop(fpGeo, fpMat); footprint.computeLineDistances(); footprint.renderOrder = 60; scene.add(footprint);
+  const fpMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
+  const footprint = new THREE.LineLoop(fpGeo, fpMat); footprint.renderOrder = 60; scene.add(footprint);
 
   // 합성된 정사영상 평면(판정·분포도·지도 모드가 그려지는 곳)
   const planeU = { uPhotoT: { value: photoRT.texture }, uClass: { value: classTex }, uNoise: { value: noiseTex }, uAlpha: { value: 0 }, uBeam: { value: -1 }, uHeat: { value: 0 }, uMap: { value: 0 }, uCond: { value: 0 }, uTime: { value: 0 } };
@@ -591,7 +591,7 @@ export function createScene(canvas: HTMLCanvasElement) {
     (glow.material as THREE.SpriteMaterial).opacity = sm(0.05, 0.3, p1) * (1 - sm(0, 0.35, p2)) * 0.9;
     // 셔터 전 시야 사각형(1a)
     footprint.position.set(START.x, 0.35, START.z); footprint.visible = p1 < 0.12;
-    fpMat.opacity = (1 - sm(0, 0.1, p1)) * (0.55 + 0.25 * Math.sin(time * 3)); fpMat.dashOffset = -time * 2;
+    fpMat.opacity = (1 - sm(0, 0.1, p1)) * (0.55 + 0.25 * Math.sin(time * 3));
     // 지나간 경로선
     pathGeo.setDrawRange(0, Math.floor(u * (PATHN - 1)) + 1); pathLine.visible = p1 > 0 && p2 < 1;
     pathMat.opacity = 0.6 * (1 - sm(0, 0.5, p2));

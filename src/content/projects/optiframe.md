@@ -9,7 +9,8 @@ featured: false
 order: 5
 year: 2026
 accent: "#e07a5f"
-scene: null
+poster: /posters/optiframe.jpg
+scene: optiframe
 facts: [진행 중, 구조해석 · 유동해석, 학습 모델 연결]
 role: 기획 · 개발
 stack: [Rust, Svelte]
