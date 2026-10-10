@@ -16,6 +16,8 @@ export interface Project {
   role: string;
   stack: string[];
   credits?: string[];   // 자산 출처 표기(라이선스가 요구하는 문구는 원문 그대로)
+  link?: { href: string; label: string };   // 바깥 사이트(장면 대신 사이트로 보내는 프로젝트)
+  games?: { name: string; sub?: string; href?: string; desc: string }[];   // 사이트 안 게임 소개
 }
 
 export const CATEGORIES: { id: Project['category'] | 'all'; label: string }[] = [

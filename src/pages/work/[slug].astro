@@ -14,7 +14,7 @@ const { p } = Astro.props;
 const next = nextProject(p.slug);
 const meta = p.scene ? SCENE_META[p.scene] : undefined;
 ---
-<Base title={p.title} description={`${p.title} — ${p.oneLiner}`} image={p.scene ? `/og/${p.slug}.jpg` : undefined}>
+<Base title={p.title} description={`${p.title} — ${p.oneLiner}`} image={p.scene || p.link ? `/og/${p.slug}.jpg` : undefined}>
   <main style={`--pc:${p.accent}`}>
     <header class="intro wrap">
       <p class="cat">{p.status} · {p.year}</p>
@@ -24,7 +24,18 @@ const meta = p.scene ? SCENE_META[p.scene] : undefined;
 
     {meta
       ? <SceneStage name={p.scene!} chapters={meta.chapters} notes={meta.notes} summary={meta.summary} beats={meta.durations.length} title={p.title}><Poster p={p} big /></SceneStage>
-      : <div class="wrap nos"><Poster p={p} big /><p class="soon">시연 장면을 준비하고 있습니다.</p></div>}
+      : p.link
+        ? <section class="wrap site" aria-label="사이트">
+            <a class="site-poster" href={p.link.href} target="_blank" rel="noopener"><Poster p={p} big /><span class="site-go">{p.link.label} 바로 가기 ↗</span></a>
+            {p.games?.length ? <ul class="games">{p.games.map(g => (
+              <li class:list={{ soon: !g.href }}>
+                {g.sub && <p class="g-sub">{g.sub}</p>}
+                <h2>{g.name}</h2>
+                <p class="g-desc">{g.desc}</p>
+                {g.href && <a class="g-play" href={g.href} target="_blank" rel="noopener">플레이 ↗</a>}
+              </li>))}</ul> : null}
+          </section>
+        : <div class="wrap nos"><Poster p={p} big /><p class="soon">시연 장면을 준비하고 있습니다.</p></div>}
 
     <section class="facts wrap" aria-label="결과">
       <ul>{p.facts.map(f => <li>{f}</li>)}</ul>
@@ -53,6 +64,20 @@ const meta = p.scene ? SCENE_META[p.scene] : undefined;
   .one { font-size: clamp(17px, 1.8vw, 22px); color: var(--muted); max-width: 32em; }
   .nos { padding-bottom: 40px; }
   .soon { margin-top: 14px; color: var(--muted); font-size: 14px; }
+  /* 바깥 사이트 프로젝트(p.link) */
+  .site { display: grid; gap: clamp(28px, 4vw, 48px); padding-bottom: 8px; }
+  .site-poster { display: block; position: relative; }
+  .site-go { position: absolute; left: 18px; bottom: 18px; padding: 10px 16px; border-radius: 999px; background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid color-mix(in srgb, var(--pc) 50%, transparent); font-size: 14px; font-weight: 600; transition: background 0.4s; }
+  .site-poster:hover .site-go { background: color-mix(in srgb, var(--pc) 24%, var(--bg)); }
+  @media (max-width: 819px) { .site-go { position: static; display: inline-block; margin-top: 14px; } }
+  .games { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+  .games li { border: 1px solid var(--line); border-radius: 12px; padding: 22px 22px 24px; display: grid; gap: 8px; align-content: start; }
+  .games li.soon { background: color-mix(in srgb, var(--fg) 3%, transparent); color: var(--muted); }
+  .g-sub { margin: 0; font-size: 11px; letter-spacing: 0.24em; color: var(--muted); }
+  .games h2 { margin: 0; font-size: clamp(22px, 2.4vw, 30px); letter-spacing: -0.03em; }
+  .g-desc { margin: 0; font-size: 15px; line-height: 1.65; color: var(--muted); word-break: keep-all; }
+  .g-play { justify-self: start; margin-top: 8px; padding: 9px 16px; border-radius: 8px; background: var(--pc); color: #fff; font-size: 14px; font-weight: 700; }
+  .g-play:hover { filter: brightness(1.1); }
   .facts { padding-block: clamp(64px, 9vw, 120px) 24px; }
   .facts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border-top: 1px solid var(--line); }
   .facts li { padding: 18px 0; border-bottom: 1px solid var(--line); font-size: clamp(18px, 2vw, 24px); font-weight: 600; letter-spacing: -0.03em; }
