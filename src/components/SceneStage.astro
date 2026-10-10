@@ -1,7 +1,7 @@
 ---
 // 장면 섹션(PRJ-SCN-001): 높이 = 비트 수 × 무대 높이, sticky 무대 안에 캔버스·장 문구·레일·건너뛰기.
 interface Chapter { id: string; rail: string; copy: string; first: number }
-interface Props { name: string; chapters: Chapter[]; notes?: string[]; summary?: { text: string; features: string[] }; beats: number; title: string }
+interface Props { name: string; chapters: Chapter[]; notes?: string[]; summary?: { name?: string; text: string; features: string[] }; beats: number; title: string }
 const { name, chapters, notes = [], summary, beats, title } = Astro.props;
 const endOf = (n: number) => (n + 1 < chapters.length ? chapters[n + 1].first : beats);
 ---
@@ -23,7 +23,7 @@ const endOf = (n: number) => (n + 1 < chapters.length ? chapters[n + 1].first : 
       ))}
       {summary && (
         <article class="sum" data-summary>
-          <p class="eyebrow">한 줄 요약</p>
+          <p class="eyebrow">{summary.name ?? '한 줄 요약'}</p>
           <p class="sum-text">{summary.text}</p>
           <ul class="sum-list">{summary.features.map(t => <li>{t}</li>)}</ul>
           <p class="sum-more">그 밖에 여러 기능</p>
