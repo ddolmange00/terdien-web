@@ -108,5 +108,9 @@ const endOf = (n: number) => (n + 1 < chapters.length ? chapters[n + 1].first : 
     .rail button { font-size: 11px; }
     .skip { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
     .hint, .demo { display: none; }
+    /* 휴대폰 프레임 모드(lib/stage.ts mountSequence): 문구는 그림 띠 바로 아래에서 시작 */
+    .scene.seq .copy { top: var(--copy-top, auto); bottom: auto; height: auto; }
+    .scene.seq .ch, .scene.seq .sum { top: 0; bottom: auto; transform: translateY(12px); }
+    .scene.seq .ch.on, .scene.seq .sum.on { transform: none; }
   }
 </style>

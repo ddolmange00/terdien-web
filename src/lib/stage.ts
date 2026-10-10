@@ -148,7 +148,23 @@ export function mountSequence(section: HTMLElement, name: string, chapters: Chap
   const g = canvas.getContext('2d')!;
   const bg = getComputedStyle(document.body).backgroundColor || '#0c1016';
   let W = 1, H = 1, DPR = 1;
-  const resize = () => { W = stage.clientWidth || innerWidth; H = stage.clientHeight || innerHeight; DPR = Math.min(2, devicePixelRatio || 1); canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR); dirty = true; };
+  // 세로 배치: 레일 → 그림 띠 → 문구. 그림은 프레임의 시각화 띠(프레임 좌표 BAND_T~BAND_B, 범례 포함)만 보이게 놓고, 남는 높이는 위 30%·아래 70%로 나눈다.
+  // 키 작은 화면은 띠를 줄여(가운데 정렬, 양옆은 배경으로 녹임) 문구 자리를 지킨다. 문구는 띠 바로 아래에서 시작한다(--copy-top).
+  const BAND_T = 56, BAND_B = 420, COPY = 236, SKIP = 44, FW = 390, FH = 720;
+  const L = { s: 1, x0: 0, top: 0, bandT: 0, bandB: 0, railB: 96 };
+  const rail = stage.querySelector<HTMLElement>('.rail');
+  const resize = () => {
+    W = stage.clientWidth || innerWidth; H = stage.clientHeight || innerHeight; DPR = Math.min(2, devicePixelRatio || 1);
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    L.railB = rail ? rail.getBoundingClientRect().bottom - stage.getBoundingClientRect().top : 96;
+    const avail = H - L.railB - SKIP, band = BAND_B - BAND_T;
+    L.s = Math.max(0.62, Math.min(W / FW, (avail - COPY - 12) / band));
+    const extra = Math.max(0, avail - band * L.s - 12 - COPY);
+    L.bandT = L.railB + 8 + extra * 0.3; L.bandB = L.bandT + band * L.s;
+    L.top = L.bandT - BAND_T * L.s; L.x0 = (W - FW * L.s) / 2;
+    section.style.setProperty('--copy-top', `${Math.round(L.bandB + 12)}px`);
+    dirty = true;
+  };
 
   type Idx = { w: number; h: number; per: number; beats: number; count: number };
   let idx: Idx | null = null, dirty = true, shown = -1;
@@ -193,7 +209,7 @@ export function mountSequence(section: HTMLElement, name: string, chapters: Chap
   };
   const cur = () => (idx ? pos * idx.per : 0);
 
-  // 그리기: 폭 맞춤, 시각화 띠(위 13~55%) 가운데를 무대의 같은 자리에(키 큰 화면). 위·아래는 배경으로 녹인다
+  // 그리기: resize 에서 정한 배치대로. 위·아래(·양옆)는 배경으로 녹인다
   function draw() {
     if (!idx) return;
     const f = cur(), i0 = Math.floor(f + 1e-6), fr = f - i0;
@@ -203,16 +219,20 @@ export function mountSequence(section: HTMLElement, name: string, chapters: Chap
     let a: number = -1;
     for (let d = 0; d < idx.count; d++) { if (bmps.has(i0 - d)) { a = i0 - d; break; } if (bmps.has(i0 + d)) { a = i0 + d; break; } }
     if (a < 0) return;
-    // 키 작은 화면에서 위로 올리면 장면 위쪽 글자가 레일과 겹친다 → 위는 고정하고 아래(문구·그라데이션 자리)만 잘리게
-    const iw = W, ih = (idx.h * W) / idx.w, top = Math.max(0, 0.34 * H - 0.34 * ih);
+    const iw = FW * L.s, ih = FH * L.s, x0 = L.x0, top = L.top;
     g.setTransform(DPR, 0, 0, DPR, 0, 0);
     g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    g.globalAlpha = 1; g.drawImage(bmps.get(a)!, 0, top, iw, ih);
+    g.globalAlpha = 1; g.drawImage(bmps.get(a)!, x0, top, iw, ih);
     const nb = bmps.get(i0 + 1);
-    if (a === i0 && fr > 0.02 && nb) { g.globalAlpha = fr; g.drawImage(nb, 0, top, iw, ih); g.globalAlpha = 1; }   // 사이 프레임은 겹쳐 부드럽게
-    const gt = g.createLinearGradient(0, top, 0, top + 40); gt.addColorStop(0, bg); gt.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gt; g.fillRect(0, Math.min(0, top), W, top + 40 - Math.min(0, top));
-    const by = top + ih * 0.72, gb = g.createLinearGradient(0, by, 0, top + ih); gb.addColorStop(0, 'rgba(0,0,0,0)'); gb.addColorStop(0.6, bg); g.fillStyle = gb; g.fillRect(0, by, W, Math.max(0, H - by));
-    if (top + ih < H) { g.fillStyle = bg; g.fillRect(0, top + ih, W, H - top - ih); }
+    if (a === i0 && fr > 0.02 && nb) { g.globalAlpha = fr; g.drawImage(nb, x0, top, iw, ih); g.globalAlpha = 1; }   // 사이 프레임은 겹쳐 부드럽게
+    // 레일 아래까지는 배경, 띠 위쪽으로 녹아 들어감
+    const t0 = Math.max(0, L.railB - 6), gt = g.createLinearGradient(0, t0, 0, L.bandT + 6); gt.addColorStop(0, bg); gt.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = bg; g.fillRect(0, 0, W, t0); g.fillStyle = gt; g.fillRect(0, t0, W, L.bandT + 6 - t0);
+    // 띠 아래는 배경으로(문구 자리)
+    const b0 = L.bandB - 34, gb = g.createLinearGradient(0, b0, 0, L.bandB + 8); gb.addColorStop(0, 'rgba(0,0,0,0)'); gb.addColorStop(1, bg);
+    g.fillStyle = gb; g.fillRect(0, b0, W, L.bandB + 8 - b0); g.fillStyle = bg; g.fillRect(0, L.bandB + 8, W, H);
+    // 띠를 줄였으면 양옆도 녹인다
+    if (x0 > 1) for (const [xa, xb] of [[x0, x0 + 28], [x0 + iw, x0 + iw - 28]]) { const gs = g.createLinearGradient(xa, 0, xb, 0); gs.addColorStop(0, bg); gs.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gs; g.fillRect(Math.min(xa, xb), 0, 28, H); g.fillStyle = bg; g.fillRect(xa < xb ? 0 : x0 + iw, 0, x0, H); }
     if (shown < 0) stage.classList.remove('loading');
     shown = a;
   }
