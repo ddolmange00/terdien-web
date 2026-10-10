@@ -16,7 +16,7 @@ const { name, chapters, beats, title } = Astro.props;
         </article>
       ))}
     </div>
-    <ol class="rail" aria-label="장면 이동">
+    <ol class="rail" aria-label="장면 이동" style={`--n:${chapters.length}`}>
       {chapters.map((c, n) => <li><button type="button" data-rail={n} aria-current={n === 0 ? 'step' : undefined}><i></i><span>{c.rail}</span></button></li>)}
     </ol>
     <button class="skip" type="button" data-skip>건너뛰기</button>

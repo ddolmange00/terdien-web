@@ -1,0 +1,11 @@
+[package]
+name = "civ-export"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+civ-game = { path = "vendor/civ-game" }
+serde = { version = "1", features = ["derive"] }
+
+[profile.release]
+opt-level = 2

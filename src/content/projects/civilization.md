@@ -10,7 +10,7 @@ order: 4
 year: 2026
 accent: "#c9a26b"
 poster: /posters/civilization.webp
-scene: null
+scene: civilization
 facts: [개발 중, Rust + Bevy, 실제 지구 지형]
 role: 기획 · 개발
 stack: [Rust, Bevy]
