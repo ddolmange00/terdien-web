@@ -60,7 +60,7 @@ body{font-family:var(--body);-webkit-font-smoothing:antialiased;line-height:1.6}
 .row .k{display:inline-flex;align-items:center;gap:8px}
 .dot{width:7px;height:7px;border-radius:50%;display:inline-block}
 .up{color:var(--up)!important}.down{color:var(--down)!important}.acc{color:var(--accent)!important}
-.log{display:grid;gap:6px;font-size:13px;font-variant-numeric:tabular-nums;border-top:1px solid var(--line);padding-top:16px;min-height:124px}
+.log{display:grid;gap:6px;font-size:13px;font-variant-numeric:tabular-nums;border-top:1px solid var(--line);padding-top:16px;min-height:150px}
 .log b{color:var(--muted);margin-right:10px}
 .log div{color:var(--muted);opacity:0;transform:translateY(4px);transition:opacity .6s,transform .6s}
 .log div.on{opacity:1;transform:none}
@@ -148,8 +148,8 @@ body{font-family:var(--body);-webkit-font-smoothing:antialiased;line-height:1.6}
 
       <article class="ch" data-ch="3">
         <div class="eyebrow"><b>10:41</b>매매</div>
-        <h2>정해 둔 자리에서<br>사고팝니다</h2>
-        <p>저항선을 돌파하면 매수하고, 손절가와 목표가를 함께 걸어 둡니다.</p>
+        <h2>시나리오를 먼저 세우고<br>그대로 매매합니다</h2>
+        <p>장 시작 전 종목마다 진입가, 손절가, 목표가를 정해 둡니다. 가격이 그 자리에 오면 1차와 2차로 나눠 매수합니다.</p>
         <div class="log" id="log"></div>
       </article>
 
@@ -257,21 +257,30 @@ body{font-family:var(--body);-webkit-font-smoothing:antialiased;line-height:1.6}
   const trend = SECT.map(s => s.s1 - s.s0 > .02 ? 4 : s.s1 - s.s0 < -.02 ? 5 : 7);
 
   // candles: box range → breakout → trend → pullback
-  const CANDLES = 64, ENTRY = 38, EXIT = 54;
+  // 시나리오(08:50 작성): 돌파형 — 1차 = 돌파 기준가, 2차 = 되돌림 리테스트, 손절 = 박스 하단 아래, 목표 = 전고 저항
+  const CANDLES = 64, PLAN = 8, ENTRY = 38, RETEST = 41;
+  const RES = 103.0, E1 = 103.5, E2 = 103.0, STOP = 99.0, TARGET = 112.0;
   const C = [];
   { const r = rng(77); let p = 100.4;
+    const pull = [104.1, 103.6, 103.35];
     for (let k = 0; k < CANDLES; k++) {
       const o = p; let c;
       if (k < ENTRY) c = clamp(100 + (r() - .5) * 4.2, 97.9, 102.6);
-      else if (k === ENTRY) c = o + 4.4;
-      else if (k <= EXIT) c = o + .55 + (r() - .42) * 1.5;
-      else c = o - .5 + (r() - .5) * 1.3;
-      let hi = Math.max(o, c) + r() * .9, lo = Math.min(o, c) - r() * .9;
-      if (k < ENTRY) hi = Math.min(hi, 103);
+      else if (k === ENTRY) c = 104.6;
+      else if (k <= RETEST) c = pull[k - ENTRY - 1];
+      else c = o + .78 + (r() - .45) * 1.2;
+      let hi = Math.max(o, c) + r() * .8, lo = Math.min(o, c) - r() * .8;
+      if (k < ENTRY) hi = Math.min(hi, 102.95);
+      if (k === ENTRY) { lo = Math.min(o, c) - .3; hi = c + .5; }
+      if (k === RETEST) lo = E2 - .08;
+      if (k > RETEST && k <= RETEST + 2) lo = Math.max(lo, E2 + .2);
       C.push({ o, h: hi, l: lo, c }); p = c;
     }
   }
-  const RES = 103.0, STOP = 99.0, ENTRY_PX = C[ENTRY].c, EXIT_PX = C[EXIT].c;
+  let EXIT = C.findIndex((c, k) => k > RETEST && c.h >= TARGET);
+  if (EXIT < 0) EXIT = CANDLES - 6;
+  for (let k = EXIT + 1; k < CANDLES; k++) { const o = C[k - 1].c, c = o - .45 + (rng(k)() - .5) * 1.1; C[k] = { o, h: Math.max(o, c) + .4, l: Math.min(o, c) - .4, c }; }
+  const ENTRY_PX = E1, EXIT_PX = TARGET, AVG = (E1 + E2) / 2, RR = (TARGET - AVG) / (AVG - STOP);
   const PMIN = Math.min(...C.map(c => c.l)) - 1.2, PMAX = Math.max(...C.map(c => c.h)) + 1.2;
 
   /* ---------- geometry (recomputed on resize) ---------- */
@@ -298,10 +307,10 @@ body{font-family:var(--body);-webkit-font-smoothing:antialiased;line-height:1.6}
     const cell = Math.min(gw / cols, gh / rows);
     gridBox = { x: V.x + (gw - cols * cell) / 2, y: V.y + (V.h - rows * cell) / 2, w: cols * cell, h: rows * cell };
     for (let i = 0; i < N; i++) { const p = perm[i]; gx[i] = gridBox.x + (p % cols + .5) * cell; gy[i] = gridBox.y + (Math.floor(p / cols) + .5) * cell; }
-    perRow = mobile ? 4 : 5; cellB = Math.max(4.2, Math.min(7, cell * 1.25));
-    const colW = perRow * cellB, gap = (V.w * .3 - 3 * colW) / 2;
-    colX = [0, 1, 2].map(g => V.x + V.w * .7 + g * (colW + Math.max(6, gap)));
-    colBase = V.y + V.h * .86;
+    perRow = 4; cellB = mobile ? 7 : 10;
+    const colW = perRow * cellB, gap = Math.min(V.w * .14, 120), start = V.x + V.w / 2 - (3 * colW + 2 * gap) / 2;
+    colX = [0, 1, 2].map(g => start + g * (colW + gap));
+    colBase = V.y + V.h * .72;
     // sector ring
     VCx = V.x + V.w / 2; VCy = V.y + V.h / 2; baseR = Math.min(V.w, V.h) * (mobile ? .07 : .062);
     const rx = V.w * .38, ry = V.h * .36;
@@ -334,16 +343,20 @@ body{font-family:var(--body);-webkit-font-smoothing:antialiased;line-height:1.6}
   }
 
   const FT = [.1, .25, .4, .55];
-  function L1(i, t) { // 스캔·등급
-    let x = gx[i], y = gy[i]; K = stream[i]; A = .7; S = 1.6;
+  const zoomOf = t => ease(clamp((t - .6) / .3, 0, 1));
+  function L1(i, t) { // 스캔·등급 — 걸러진 뒤 화면이 당겨지며 통과 종목이 가운데로 떠올라 등급별로 쌓인다
+    const Z = zoomOf(t), zs = 1 + .55 * Z;
+    let x = VCx + (gx[i] - VCx) * zs, y = VCy + (gy[i] - VCy) * zs; K = stream[i]; A = .7; S = 1.6 + Z * .6;
     const f = failAt[i];
-    if (f < 4) { const d = smooth(FT[f], FT[f] + .07, t); A = .7 - .6 * d; y += d * 5; if (d > .5) K = 6; }
+    if (f < 4) { const d = smooth(FT[f], FT[f] + .07, t); A = (.7 - .6 * d) * (1 - .8 * Z); y += d * 5; if (d > .5) K = 6; }
     else {
       A = .7 + .3 * smooth(FT[3], FT[3] + .07, t);
-      const g = grade[i], m = ease(clamp((t - .68 - stag[i] * .1) / .18, 0, 1));
+      const g = grade[i], r = gradeRank[i];
+      const m = ease(clamp((t - .64 - Math.min(r, 40) / 40 * .16 - g * .02) / .14, 0, 1));
       if (m > 0) {
-        const tx = colX[g] + (gradeRank[i] % perRow + .5) * cellB, ty = colBase - Math.floor(gradeRank[i] / perRow) * cellB;
-        x = lerp(x, tx, m); y = lerp(y, ty, m); S = 1.6 + m * .9;
+        const tx = colX[g] + (r % perRow + .5) * cellB, ty = colBase - Math.floor(r / perRow) * cellB;
+        x = lerp(x, tx, m); y = lerp(y, ty, m) - Math.sin(Math.PI * m) * V.h * .14;
+        S = lerp(S, cellB * .62, m); A = 1;
         if (m > .5) K = g === 0 ? 3 : g === 1 ? 7 : 0;
       }
     }
@@ -407,14 +420,15 @@ body{font-family:var(--body);-webkit-font-smoothing:antialiased;line-height:1.6}
     text("TERDIEN", cx, cy + coreR * 1.25 + 22, `700 11px "Archivo", ${PF}`, rgba(3, al), "center");
   }
   function F1(al, t) {
-    text(`전체 ${fmt(N)}종목`, gridBox.x, gridBox.y - 12, MONO(11), rgba(7, al * .75));
-    const ca = al * smooth(.6, .72, t);
+    text(`전체 ${fmt(N)}종목`, gridBox.x, gridBox.y - 12, MONO(11), rgba(7, al * .75 * (1 - zoomOf(t))));
+    const ca = al * smooth(.7, .86, t);
     if (ca > .01) {
       const lab = ["A", "B", "C"], col = [3, 7, 0];
       for (let g = 0; g < 3; g++) {
         const x = colX[g] + perRow * cellB / 2;
-        text(lab[g], x, colBase + 30, DISP(20, 700), rgba(col[g], ca), "center");
-        text(String(gradeCount[g]), x, colBase + 46, MONO(10.5), rgba(7, ca * .7), "center");
+        ctx.strokeStyle = rgba(col[g], ca * .35); ctx.beginPath(); ctx.moveTo(colX[g] - 6, colBase + cellB); ctx.lineTo(colX[g] + perRow * cellB + 6, colBase + cellB); ctx.stroke();
+        text(lab[g], x, colBase + cellB + 30, DISP(mobile ? 20 : 26, 700), rgba(col[g], ca), "center");
+        text(`${gradeCount[g]}종목`, x, colBase + cellB + 50, MONO(11), rgba(7, ca * .7), "center");
       }
     }
   }
@@ -450,22 +464,30 @@ body{font-family:var(--body);-webkit-font-smoothing:antialiased;line-height:1.6}
       const y1 = yOf(Math.max(c.o, c.c)), y2 = yOf(Math.min(c.o, c.c));
       ctx.fillStyle = rgba(col, al * (up ? .85 : .7)); ctx.fillRect(x - cw / 2, y1, cw, Math.max(1, y2 - y1));
     }
-    // entry, stop, target, exit
-    if (rev >= ENTRY) {
-      const a2 = al * smooth(ENTRY, ENTRY + 1.5, rev), ex = xOf(ENTRY), endX = xOf(Math.min(rev, EXIT));
-      const sy = yOf(STOP), ty = yOf(EXIT_PX);
-      ctx.setLineDash([3, 5]); ctx.strokeStyle = rgba(5, a2 * .8); ctx.beginPath(); ctx.moveTo(ex, sy); ctx.lineTo(endX, sy); ctx.stroke();
-      ctx.strokeStyle = rgba(4, a2 * .8); ctx.beginPath(); ctx.moveTo(ex, ty); ctx.lineTo(endX, ty); ctx.stroke(); ctx.setLineDash([]);
-      text(`손절가 ${STOP.toFixed(1)}`, endX + 6, sy, MONO(10), rgba(5, a2), "left", "middle");
-      text(`목표가 ${EXIT_PX.toFixed(1)}`, endX + 6, ty, MONO(10), rgba(4, a2), "left", "middle");
-      const ey = yOf(ENTRY_PX), mx = ex - cw - 4;
-      ctx.fillStyle = rgba(3, a2); ctx.beginPath(); ctx.moveTo(mx + 2, ey); ctx.lineTo(mx - 6, ey - 5); ctx.lineTo(mx - 6, ey + 5); ctx.closePath(); ctx.fill();
-      text(`매수 ${ENTRY_PX.toFixed(1)}`, mx - 12, ey, MONO(10.5), rgba(3, a2), "right", "middle");
+    // 시나리오 선 — 장 시작 전에 먼저 그어 두고, 체결은 그 자리에서만
+    if (rev >= PLAN) {
+      const ap = al * smooth(PLAN, PLAN + 3, rev), x0 = xOf(PLAN), x1 = CR.x + CR.w;
+      const lines = [[E1, 3, `1차 매수 ${E1.toFixed(1)}`, -7], [E2, 3, `2차 매수 ${E2.toFixed(1)}`, 9], [STOP, 5, `손절가 ${STOP.toFixed(1)}`, 0], [TARGET, 4, `목표가 ${TARGET.toFixed(1)}`, 0]];
+      for (const [v, col, lab, dy] of lines) {
+        const y = Math.round(yOf(v)) + .5;
+        ctx.setLineDash([3, 5]); ctx.strokeStyle = rgba(col, ap * .55); ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); ctx.setLineDash([]);
+        text(lab, x1 - 4, y + dy - (dy ? 0 : 7), MONO(10), rgba(col, ap), "right", "middle");
+      }
+      text(`시나리오 · 돌파형 · 손익비 ${RR.toFixed(1)}`, x0, yOf(TARGET) - 22, MONO(10.5), rgba(7, ap * .8));
     }
+    const fill = (k, v, lab, at) => {
+      if (rev < k) return;
+      const a2 = al * smooth(k, k + 1.2, rev), x = xOf(k), y = yOf(v);
+      ctx.fillStyle = rgba(3, a2); ctx.beginPath(); ctx.arc(x, y, 4.5, 0, TAU); ctx.fill();
+      ctx.strokeStyle = rgba(3, a2 * .4); ctx.beginPath(); ctx.arc(x, y, 9 + 5 * (1 - smooth(k, k + 2, rev)), 0, TAU); ctx.stroke();
+      text(lab, x + (at === "l" ? -12 : 12), y + (at === "l" ? 0 : 14), MONO(10.5), rgba(3, a2), at === "l" ? "right" : "left", "middle");
+    };
+    fill(ENTRY, E1, "1차", "l");
+    fill(RETEST, E2, "2차", "r");
     if (rev >= EXIT) {
-      const a3 = al * smooth(EXIT, EXIT + 1.5, rev), x = xOf(EXIT), y = yOf(C[EXIT].h) - 10;
-      ctx.fillStyle = rgba(3, a3); ctx.beginPath(); ctx.moveTo(x, y + 7); ctx.lineTo(x - 5, y - 2); ctx.lineTo(x + 5, y - 2); ctx.closePath(); ctx.fill();
-      text("매도", x, y - 9, MONO(10.5), rgba(3, a3), "center");
+      const a3 = al * smooth(EXIT, EXIT + 1.5, rev), x = xOf(EXIT), y = yOf(TARGET);
+      ctx.fillStyle = rgba(3, a3); ctx.beginPath(); ctx.arc(x, y, 4.5, 0, TAU); ctx.fill();
+      text("매도", x - 12, y, MONO(10.5), rgba(3, a3), "right", "middle");
     }
     // crosshair
     if (pointer.on && pointer.x > CR.x && pointer.x < CR.x + CR.w && pointer.y > CR.y && pointer.y < CR.y + CR.h) {
@@ -516,11 +538,11 @@ body{font-family:var(--body);-webkit-font-smoothing:antialiased;line-height:1.6}
   sectorsEl.innerHTML = SHOW.map(k => `<div class="row lit"><span>${SECT[k].n}</span><span data-s="${k}" class="n ${trend[k] === 4 ? "up" : "down"}"></span></div>`).join("");
   const sCells = [...sectorsEl.querySelectorAll("[data-s]")];
   const LOG = [
-    [0, `<b>09:00</b>관심종목 <em>${gradeCount[0] + gradeCount[1]}개</em> 감시`],
-    [30, `<b>10:12</b>저항선 <em>${RES.toFixed(1)}</em> 근접`],
-    [ENTRY, `<b>10:41</b>돌파 확인, <em class="acc">매수 ${ENTRY_PX.toFixed(1)}</em>`],
-    [ENTRY + 1, `<b>10:41</b>손절가 <em class="down">${STOP.toFixed(1)}</em> · 목표가 <em class="up">${EXIT_PX.toFixed(1)}</em>`],
-    [EXIT, `<b>13:02</b>목표가 도달, <em class="acc">매도 ${EXIT_PX.toFixed(1)}</em>`],
+    [0, `<b>08:50</b>시나리오 작성 · 돌파형, 손익비 <em>${RR.toFixed(1)}</em>`],
+    [PLAN, `<b>08:50</b>1차 <em>${E1.toFixed(1)}</em> · 2차 <em>${E2.toFixed(1)}</em> · 손절가 <em class="down">${STOP.toFixed(1)}</em> · 목표가 <em class="up">${TARGET.toFixed(1)}</em>`],
+    [ENTRY, `<b>10:41</b>저항선 돌파, <em class="acc">1차 매수 ${E1.toFixed(1)}</em>`],
+    [RETEST, `<b>11:20</b>되돌림 지지 확인, <em class="acc">2차 매수 ${E2.toFixed(1)}</em>`],
+    [EXIT, `<b>13:02</b>목표가 도달, <em class="acc">매도 ${TARGET.toFixed(1)}</em>`],
   ];
   const logEl = $("log"); logEl.innerHTML = LOG.map(l => `<div>${l[1]}</div>`).join("");
   const logRows = [...logEl.children];
