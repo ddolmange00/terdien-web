@@ -14,7 +14,7 @@ const { p } = Astro.props;
 const next = nextProject(p.slug);
 const meta = p.scene ? SCENE_META[p.scene] : undefined;
 ---
-<Base title={p.title} description={`${p.title} — ${p.oneLiner}`}>
+<Base title={p.title} description={`${p.title} — ${p.oneLiner}`} image={p.scene ? `/og/${p.slug}.jpg` : undefined}>
   <main style={`--pc:${p.accent}`}>
     <header class="intro wrap">
       <p class="cat">{p.status} · {p.year}</p>

@@ -9,6 +9,7 @@ featured: true
 order: 3
 year: 2026
 accent: "#7fb4e6"
+poster: /posters/flight-log.jpg
 scene: flight
 facts: [현직 헬기 조종사 실사용, 안드로이드 + 갤럭시워치, 완전 오프라인]
 role: 기획 · 개발
