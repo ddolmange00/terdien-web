@@ -8,3 +8,7 @@ logs/
 node_modules/
 dist/
 .astro/
+
+# 브랜드 렌더 중간 산출물(프레임)
+tools/brand-render/out/
+.wrangler/

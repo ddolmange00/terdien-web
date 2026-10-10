@@ -1,6 +1,17 @@
 // H-1 히어로: 천천히 흐르는 입자 + 포인터 비켜나기, 워드마크가 포인터 쪽으로 약간 기운다(최대 6°).
 export function mountHeroField(canvas: HTMLCanvasElement, word: HTMLElement) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // 입체 금속 로고 영상: 첫 프레임을 그릴 수 있으면 도형 로고와 바꾼다. 동작 줄이기면 포스터(정지)만
+  const metal = word.querySelector<HTMLVideoElement>('[data-metal]');
+  if (metal) {
+    const show = () => word.classList.add('has-metal');
+    if (reduce) { metal.removeAttribute('loop'); metal.preload = 'none'; const img = new Image(); img.onload = show; img.src = metal.poster; }
+    else {
+      if (metal.readyState >= 2) show(); else { metal.addEventListener('loadeddata', show, { once: true }); metal.addEventListener('playing', show, { once: true }); }
+      metal.play().catch(() => { /* 저전력 모드 등: 포스터만 */ const img = new Image(); img.onload = show; img.src = metal.poster; });
+      new IntersectionObserver(es => { if (es[0].isIntersecting) metal.play().catch(() => {}); else metal.pause(); }).observe(metal);
+    }
+  }
   const ctx = canvas.getContext('2d')!;
   let W = 0, H = 0, DPR = 1;
   const N = innerWidth < 760 ? 260 : 520;
