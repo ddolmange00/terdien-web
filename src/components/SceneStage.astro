@@ -79,13 +79,6 @@ const endOf = (n: number) => (n + 1 < chapters.length ? chapters[n + 1].first : 
   .scene.fallback .stage, .scene.fallback .stills { display: none; }
   .scene.fallback .fb { display: block; padding-bottom: 40px; }
   .stage.loading canvas { opacity: 0; }
-  /* 휴대폰 영상(lib/stage.ts mountVideo): 폭 맞춤, 위치는 스크립트가 시각화 띠에 맞춘다. 위·아래 가장자리는 배경색 그라데이션(.vfade)으로 덮는다 */
-  /* 스크립트가 만드는 요소라 스코프 속성이 없다 → :global */
-  .stage :global(video) { position: absolute; left: 0; width: 100%; object-fit: cover; pointer-events: none; transition: opacity 0.4s; }
-  .stage :global(.vfade) { position: absolute; left: 0; right: 0; pointer-events: none; }
-  .stage :global(.vfade-t) { height: 40px; background: linear-gradient(var(--bg), transparent); }
-  .stage :global(.vfade-b) { background: linear-gradient(transparent, var(--bg) 60%); }
-  .stage.loading :global(video) { opacity: 0; }
   canvas { transition: opacity 0.8s var(--ease-out); }
   .load { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 12px; letter-spacing: 0.18em; color: var(--muted); opacity: 0; transition: opacity 0.4s; pointer-events: none; }
   .stage.loading .load { opacity: 1; }

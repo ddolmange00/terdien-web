@@ -1,5 +1,5 @@
 // 장면 무대: 캔버스 렌더 루프 + 스텝 컨트롤러 + 장 문구·레일 DOM. plan/screens.md §4-4·§4-5.
-// 휴대폰(굵은 포인터·좁은 화면)은 3D를 돌리지 않고 미리 렌더한 영상을 비트 구간만큼 재생한다(§4-4 영상 대체).
+// 휴대폰(굵은 포인터·좁은 화면)은 3D를 돌리지 않는다. 스크롤은 브라우저에 맡기고, 스크롤 위치에 맞는 미리 그린 프레임을 그린다(§4-4 대체, 애플 제품 페이지 방식).
 import { createStep } from './step';
 
 export interface SceneInstance {
@@ -15,16 +15,14 @@ export interface SceneModule { createScene(canvas: HTMLCanvasElement): SceneInst
 interface Chapter { first: number }
 interface Meta { chapters: Chapter[]; durations: number[] }
 
-/** 휴대폰용 영상 크기(CSS px) — scripts/capture-mobile-video.mjs 와 같아야 한다 */
-export const VIDEO_W = 390, VIDEO_H = 720;
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const params = () => new URLSearchParams(location.search);
-export const videoMode = () => !params().has('capture') && !params().has('webgl') && matchMedia('(pointer: coarse)').matches && innerWidth < 820;
+export const phoneMode = () => !params().has('capture') && !params().has('webgl') && matchMedia('(pointer: coarse)').matches && innerWidth < 820;
 
-/** 페이지 진입점: 휴대폰이면 영상, 아니면 장면 모듈을 불러와 WebGL/캔버스로 */
+/** 페이지 진입점: 휴대폰이면 프레임 묶음, 아니면 장면 모듈을 불러와 WebGL/캔버스로 */
 export function mountScene(section: HTMLElement, meta: Meta, load: (() => Promise<SceneModule>) | undefined, fallback: (why: unknown) => void) {
   const name = section.dataset.scene ?? '';
-  if (videoMode()) { mountVideo(section, name, meta.chapters, meta.durations, fallback); return; }
+  if (phoneMode()) { mountSequence(section, name, meta.chapters, meta.durations, fallback); return; }
   if (!load) { fallback('장면 모듈 없음'); return; }
   load().then(mod => mountStage(section, mod, meta.chapters, meta.durations)).catch(fallback);
 }
@@ -83,7 +81,7 @@ export async function mountStage(section: HTMLElement, mod: SceneModule, chapter
     return canvas.toDataURL('image/webp', 0.85);
   };
 
-  // 휴대폰 영상 캡처용: 루프·컨트롤러 없이 그리기 함수와 캔버스만 내보낸다(scripts/capture-mobile-video.mjs)
+  // 휴대폰 프레임 캡처용: 루프·컨트롤러 없이 그리기 함수와 캔버스만 내보낸다(scripts/capture-mobile-seq.mjs)
   if (capture) {
     const ptr0 = { x: 0, y: 0, on: false };
     (window as unknown as { __cap: unknown }).__cap = { N, durations, firsts: chapters.map(c => c.first), canvases: [...stage.querySelectorAll('canvas')], render: (p: number, t: number) => scene.render(p, t, ptr0) };
@@ -127,71 +125,107 @@ export function debugPanel() {
   addEventListener('error', e => push(`ERR ${e.message}`));
   addEventListener('unhandledrejection', e => push(`REJ ${String((e as PromiseRejectionEvent).reason).slice(0, 120)}`));
   set('ua', navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 110));
-  set('env', `coarse=${matchMedia('(pointer: coarse)').matches} w=${innerWidth} h=${innerHeight} dpr=${devicePixelRatio} reduce=${reduceMotion()} video=${videoMode()}`);
+  set('env', `coarse=${matchMedia('(pointer: coarse)').matches} w=${innerWidth} h=${innerHeight} dpr=${devicePixelRatio} reduce=${reduceMotion()} phone=${phoneMode()}`);
   const NL = String.fromCharCode(10);
   setInterval(() => { el.textContent = [...kv].map(([k, v]) => `${k}: ${v}`).join(NL) + NL + log.join(NL); }, 250);
   return { set, push };
 }
 
-// ---------- 휴대폰: 미리 렌더한 영상 ----------
-// 영상 시간 T(b) = 전환 길이 누적합. 앞으로 넘길 때는 그 구간을 재생(브라우저가 직접 디코딩해 부드럽다), 되감기·장 이동은 해당 시각으로 바로 이동.
-export function mountVideo(section: HTMLElement, name: string, chapters: Chapter[], durations: number[], fallback: (why: unknown) => void = () => {}) {
+// ---------- 휴대폰: 스크롤 위치에 맞춘 프레임(애플 제품 페이지 방식) ----------
+// 스크롤은 브라우저에 그대로 맡긴다(가로채지 않는다). 무대가 고정된 동안 내려간 만큼 비트가 진행되고, 그 위치의 미리 그린 프레임을 캔버스에 그린다.
+// 한 화면 스크롤 = 비트 하나: 앞 72%는 전환, 뒤 28%는 그 비트에 머문다(글을 읽을 틈).
+// 프레임은 압축된 채(Blob)로 모두 받아 두고, 지금 위치 근처만 그림으로 풀어 둔다(아이폰 메모리). 비트 경계 프레임은 늘 풀어 둔다.
+export function mountSequence(section: HTMLElement, name: string, chapters: Chapter[], durations: number[], fallback: (why: unknown) => void = () => {}) {
   const stage = section.querySelector<HTMLElement>('[data-stage]')!;
-  const N = durations.length, T = durations.map((_, b) => durations.slice(1, b + 1).reduce((a, x) => a + x, 0));
-  const base = `/scenes/video/${name}`;
+  const canvas = section.querySelector<HTMLCanvasElement>('canvas')!;
+  const N = durations.length, base = `/scenes/seq/${name}`;
   const dbg = debugPanel();
-  section.classList.add('video');
+  section.classList.add('seq');
+  // 프레임에서는 끌어 돌릴 수 없으니 '드래그…' 안내 문장은 뺀다(PC 전용 안내)
+  section.querySelectorAll<HTMLElement>('[data-note]').forEach(el => { if (el.textContent?.includes('드래그')) el.textContent = el.textContent.replace(/\s*[^.]*드래그[^.]*\./, ''); });
   if (reduceMotion()) { stillsList(section, chapters, N, (_, n) => `${base}-c${n}.jpg`); return; }
+  const g = canvas.getContext('2d')!;
+  const bg = getComputedStyle(document.body).backgroundColor || '#0c1016';
+  let W = 1, H = 1, DPR = 1;
+  const resize = () => { W = stage.clientWidth || innerWidth; H = stage.clientHeight || innerHeight; DPR = Math.min(2, devicePixelRatio || 1); canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR); dirty = true; };
 
-  const video = document.createElement('video');
-  Object.assign(video, { muted: true, playsInline: true, preload: 'auto', poster: `${base}.jpg`, disableRemotePlayback: true });
-  video.setAttribute('muted', ''); video.setAttribute('playsinline', ''); video.setAttribute('aria-hidden', 'true');
-  video.src = `${base}.mp4`;
-  stage.querySelector('canvas')!.replaceWith(video);
-  // 위·아래 가장자리를 배경색 그라데이션으로 덮는다(영상 마스크는 iOS에서 프레임 갱신을 막을 수 있어 쓰지 않는다)
-  const fadeT = document.createElement('div'), fadeB = document.createElement('div');
-  fadeT.className = 'vfade vfade-t'; fadeB.className = 'vfade vfade-b'; video.after(fadeT, fadeB);
-  // 영상의 시각화 띠(위 13~55%) 가운데를 무대의 같은 자리에 맞춘다 — 폭 맞춤, 남는 아래는 영상에 구워 둔 배경 그라데이션이 이어진다
-  const place = () => { const w = stage.clientWidth, h = stage.clientHeight, vh = (VIDEO_H * w) / VIDEO_W; const top = Math.round(0.34 * h - 0.34 * vh); video.style.top = `${top}px`; video.style.height = `${Math.round(vh)}px`; fadeT.style.top = `${top}px`; fadeB.style.top = `${Math.round(top + vh * 0.72)}px`; fadeB.style.height = `${Math.round(h - top - vh * 0.72 + 2)}px`; };
-  place(); addEventListener('resize', place);
-  const ready = () => stage.classList.remove('loading');
-  video.addEventListener('loadeddata', ready, { once: true });
-  video.addEventListener('error', () => { dbg?.push(`video error ${video.error?.code} ${video.error?.message ?? ''}`); fallback('영상 없음'); }, { once: true });
-  if (dbg) for (const ev of ['loadedmetadata', 'loadeddata', 'canplay', 'playing', 'pause', 'waiting', 'stalled', 'seeked']) video.addEventListener(ev, () => dbg.push(`v:${ev} t=${video.currentTime.toFixed(2)}`));
-  setTimeout(ready, 2500);   // 포스터라도 보이게
-
-  // 저전력 모드 등에서 재생이 막히지 않게 첫 터치 때 한 번 재생 권한을 얻는다
-  let unlocked = false;
-  const unlock = () => { if (unlocked) return; unlocked = true; const t = video.currentTime; video.play().then(() => { if (!fwd) { video.pause(); video.currentTime = t; } }).catch(() => { unlocked = false; }); };
-  addEventListener('touchstart', unlock, { passive: true });
-  addEventListener('touchend', unlock, { passive: true });
-
-  const timeOf = (p: number) => { const b = Math.min(N - 1, Math.max(0, Math.floor(p))), k = p - b; return b >= N - 1 ? T[N - 1] : T[b] + k * (T[b + 1] - T[b]); };
-  let last = 0, fwd = false, lastSeek = 0;
-  const seek = (t: number) => { if (Math.abs(video.currentTime - t) > 0.03) { try { video.currentTime = t; } catch { /* 메타데이터 전 */ } } };
-  const sync = (p: number) => {
-    const d = p - last; last = p;
-    const t = timeOf(p), now = performance.now();
-    const settled = Math.abs(p - Math.round(p)) < 1e-6;
-    if (d > 0 && !settled) {                                   // 앞으로 전환 중 → 재생
-      fwd = true;
-      if (video.paused) { seek(t); video.play().catch(e => dbg?.push(`play() 거부: ${e?.name}`)); }
-      else if (Math.abs(video.currentTime - t) > 0.35) seek(t);  // 크게 어긋날 때만 보정
-    } else {
-      fwd = false;
-      if (!video.paused) video.pause();
-      if (settled || now - lastSeek > 120) { lastSeek = now; seek(t); }   // 멈춤·되감기: 해당 시각으로
-    }
+  type Idx = { w: number; h: number; per: number; beats: number; count: number };
+  let idx: Idx | null = null, dirty = true, shown = -1;
+  const blobs: (Blob | undefined)[] = [];
+  const bmps = new Map<number, ImageBitmap | HTMLImageElement>(), decoding = new Set<number>();
+  const decode = (i: number) => {
+    const b = blobs[i]; if (!b || bmps.has(i) || decoding.has(i)) return;
+    decoding.add(i);
+    const done = (im: ImageBitmap | HTMLImageElement) => { decoding.delete(i); bmps.set(i, im); dirty = true; };
+    if ('createImageBitmap' in window) createImageBitmap(b).then(done, () => decoding.delete(i));
+    else { const im = new Image(); im.onload = () => done(im); im.src = URL.createObjectURL(b); }
   };
+  const isBeat = (i: number) => !!idx && i % idx.per === 0;
+  const evict = (c: number) => { for (const [i, im] of bmps) if (!isBeat(i) && Math.abs(i - c) > 30) { if ('close' in im) im.close(); bmps.delete(i); } };
+
+  // 받기: 비트 경계 프레임 먼저, 그다음 앞에서부터. 동시에 6개
+  async function load() {
+    try { idx = await (await fetch(`${base}/index.json`)).json(); } catch (e) { fallback(e); return; }
+    const I = idx!, order: number[] = [];
+    for (let i = 0; i < I.count; i += I.per) order.push(i);
+    for (let i = 0; i < I.count; i++) if (i % I.per) order.push(i);
+    let next = 0, got = 0;
+    const worker = async () => {
+      while (next < order.length) {
+        const i = order[next++];
+        try { const r = await fetch(`${base}/${String(i).padStart(4, '0')}.webp`); blobs[i] = await r.blob(); got++; if (isBeat(i) || Math.abs(i - cur()) < 14) decode(i); }
+        catch (e) { dbg?.push(`프레임 ${i} 실패 ${e}`); }
+        dbg?.set('frames', `${got}/${I.count}`);
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, worker));
+  }
+
+  // 스크롤 → 위치
+  const HOLD = 0.28;
+  let pos = 0;
+  const measure = () => {
+    const r = section.getBoundingClientRect(), vh = H || innerHeight;
+    const s = Math.max(0, Math.min(N - 1, -r.top / vh)), b = Math.min(N - 1, Math.floor(s)), f = s - b;
+    const p = b >= N - 1 ? N - 1 : b + Math.min(1, f / (1 - HOLD));
+    if (p !== pos) { pos = p; dirty = true; ui(p); }
+  };
+  const cur = () => (idx ? pos * idx.per : 0);
+
+  // 그리기: 폭 맞춤, 시각화 띠(위 13~55%) 가운데를 무대의 같은 자리에(키 큰 화면). 위·아래는 배경으로 녹인다
+  function draw() {
+    if (!idx) return;
+    const f = cur(), i0 = Math.floor(f + 1e-6), fr = f - i0;
+    for (let k = -4; k <= 10; k++) { const j = i0 + k; if (j >= 0 && j < idx.count) decode(j); }
+    evict(i0);
+    // 가장 가까운 풀린 프레임
+    let a: number = -1;
+    for (let d = 0; d < idx.count; d++) { if (bmps.has(i0 - d)) { a = i0 - d; break; } if (bmps.has(i0 + d)) { a = i0 + d; break; } }
+    if (a < 0) return;
+    // 키 작은 화면에서 위로 올리면 장면 위쪽 글자가 레일과 겹친다 → 위는 고정하고 아래(문구·그라데이션 자리)만 잘리게
+    const iw = W, ih = (idx.h * W) / idx.w, top = Math.max(0, 0.34 * H - 0.34 * ih);
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.globalAlpha = 1; g.drawImage(bmps.get(a)!, 0, top, iw, ih);
+    const nb = bmps.get(i0 + 1);
+    if (a === i0 && fr > 0.02 && nb) { g.globalAlpha = fr; g.drawImage(nb, 0, top, iw, ih); g.globalAlpha = 1; }   // 사이 프레임은 겹쳐 부드럽게
+    const gt = g.createLinearGradient(0, top, 0, top + 40); gt.addColorStop(0, bg); gt.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gt; g.fillRect(0, Math.min(0, top), W, top + 40 - Math.min(0, top));
+    const by = top + ih * 0.72, gb = g.createLinearGradient(0, by, 0, top + ih); gb.addColorStop(0, 'rgba(0,0,0,0)'); gb.addColorStop(0.6, bg); g.fillStyle = gb; g.fillRect(0, by, W, Math.max(0, H - by));
+    if (top + ih < H) { g.fillStyle = bg; g.fillRect(0, top + ih, W, H - top - ih); }
+    if (shown < 0) stage.classList.remove('loading');
+    shown = a;
+  }
 
   const { ui, rails } = makeUI(section, chapters, N);
-  // 터치 몸짓 안에서 바로 재생을 건다(저전력 모드에서도 허용되게). 이후 프레임 동기화가 위치를 맞춘다.
-  const onGesture = (dir: 1 | -1) => { if (dir > 0 && video.paused) video.play().then(() => { if (!fwd) video.pause(); }).catch(e => dbg?.push(`gesture play() 거부: ${e?.name}`)); };
-  const step = createStep({ section, stage, durations, onPos: p => { ui(p); sync(p); }, onGesture, debug: dbg ? (k, v) => dbg.set(k, v) : undefined });
-  rails.forEach((el, n) => el.addEventListener('click', () => step.goTo(chapters[n].first)));
-  section.querySelector('[data-skip]')?.addEventListener('click', () => step.skip());
-  if (dbg) setInterval(() => dbg.set('video', `rs=${video.readyState} ns=${video.networkState} paused=${video.paused} t=${video.currentTime.toFixed(2)} buf=${video.buffered.length ? video.buffered.end(video.buffered.length - 1).toFixed(1) : 0} beat=${step.beat}`), 250);
-  // 화면 밖이면 내려 둔다
-  new IntersectionObserver(es => { if (!es[0].isIntersecting && !video.paused) video.pause(); }).observe(section);
-  ui(0);
+  const anchor = (b: number) => section.getBoundingClientRect().top + scrollY + b * (H || innerHeight);
+  rails.forEach((el, n) => el.addEventListener('click', () => scrollTo({ top: anchor(chapters[n].first), behavior: 'smooth' })));
+  section.querySelector('[data-skip]')?.addEventListener('click', () => scrollTo({ top: anchor(N - 1) + (H || innerHeight), behavior: 'smooth' }));
+  addEventListener('scroll', measure, { passive: true });
+  addEventListener('resize', () => { resize(); measure(); });
+  resize(); measure(); ui(pos);
+  let visible = true;
+  new IntersectionObserver(es => { visible = es[0].isIntersecting; }, { rootMargin: '100% 0px' }).observe(section);
+  const frame = () => { if (visible && dirty) { dirty = false; draw(); } if (dbg) dbg.set('pos', `${pos.toFixed(2)} frame=${shown} decoded=${bmps.size}`); requestAnimationFrame(frame); };
+  requestAnimationFrame(frame);
+  load();
 }
