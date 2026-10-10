@@ -577,8 +577,11 @@ export function createScene(canvas: HTMLCanvasElement) {
     const sp = new THREE.Vector3(sel.x, yOf(sel.elev) + 30, sel.z), [tx, ty, tz] = proj(sp);
     if (hz < 1 && tz < 1) {
       const k = eout(clamp(a * 1.3, 0, 1));
-      g.globalAlpha = a; g.setLineDash([6, 5]); g.lineDashOffset = -time * 20; g.strokeStyle = SKYC; g.lineWidth = 1.8;
-      g.beginPath(); g.moveTo(hx, hy); g.lineTo(lerp(hx, tx, k), lerp(hy, ty, k)); g.stroke(); g.setLineDash([]);
+      // 안내선: 옅은 실선 + 따라 흐르는 빛(점선 대신)
+      const ex = lerp(hx, tx, k), ey = lerp(hy, ty, k);
+      g.globalAlpha = a * 0.35; g.strokeStyle = SKYC; g.lineWidth = 1.2; g.beginPath(); g.moveTo(hx, hy); g.lineTo(ex, ey); g.stroke();
+      for (let n = 0; n < 3; n++) { const u = ((time * 0.45 + n / 3) % 1) * k, px = lerp(hx, tx, u), py = lerp(hy, ty, u); const gr = g.createRadialGradient(px, py, 0, px, py, 7); gr.addColorStop(0, SKYC); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = a * Math.min(1, u * 8); g.fillStyle = gr; g.fillRect(px - 7, py - 7, 14, 14); }
+      g.globalAlpha = a;
       const brg = (Math.atan2(sel.x - heli!.position.x, -(sel.z - heli!.position.z)) / DEG + 360) % 360, km = Math.hypot(sel.x - heli!.position.x, sel.z - heli!.position.z) / 1000;
       const mx = lerp(hx, tx, 0.5), my = lerp(hy, ty, 0.5);
       g.font = MONO(fs + 2, 700); const t = `${String(Math.round(brg)).padStart(3, '0')}° · ${km.toFixed(1)} km`, tw = g.measureText(t).width;

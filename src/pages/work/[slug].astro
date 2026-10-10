@@ -23,7 +23,7 @@ const meta = p.scene ? SCENE_META[p.scene] : undefined;
     </header>
 
     {meta
-      ? <SceneStage name={p.scene!} chapters={meta.chapters} beats={meta.durations.length} title={p.title}><Poster p={p} big /></SceneStage>
+      ? <SceneStage name={p.scene!} chapters={meta.chapters} notes={meta.notes} summary={meta.summary} beats={meta.durations.length} title={p.title}><Poster p={p} big /></SceneStage>
       : <div class="wrap nos"><Poster p={p} big /><p class="soon">시연 장면을 준비하고 있습니다.</p></div>}
 
     <section class="facts wrap" aria-label="결과">

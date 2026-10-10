@@ -4,6 +4,7 @@
 // 마을은 지도 위 수도 자리(원점)에 실제로 놓여 있고, 지도는 수도를 꼭대기에 둔 채 지구본으로 말린다.
 import * as THREE from 'three';
 import { CIV } from './civilization.meta';
+import { makeAnnot } from './_annot';
 
 type Ptr = { x: number; y: number; on: boolean };
 THREE.ColorManagement.enabled = false;
@@ -217,6 +218,7 @@ export function createScene(canvas: HTMLCanvasElement) {
     Object.assign(sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 140 });
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
     scene.add(sun, sun.target);
+    const warm = new THREE.PointLight(0xffb070, 0, 14, 1.4); warm.position.set(-0.4, 2.8, 9.6); scene.add(warm);   // 6d: 주민을 비추는 따뜻한 불빛
     const sunDir = sun.position.clone().normalize();
 
     const mk = (name: string, mat = matS) => {
@@ -372,10 +374,12 @@ export function createScene(canvas: HTMLCanvasElement) {
     ];
     const walkers = ROUTES.map((r, i) => { const v = villager(['v0', 'v1', 'v2'][i % 3]); vgroup.add(v.g); return { v, r, sp: 0.06 + (i % 4) * 0.012, off: i * 0.137 }; });
     // 물자 운반(2b): 창고 → 공사장, 먼 도시 창고 → 먼 공사장
-    const CARRY: { a: [number, number]; b: [number, number]; far?: boolean }[] = [
-      { a: [-2.6, 1.8], b: [-13.5, -5.4] }, { a: [-2.6, 1.8], b: [13.4, 2.4] }, { a: [-2.6, 1.8], b: [0.2, 11.6] }, { a: [26, -16.8], b: [25, -20.4], far: true },
+    // 길을 따라 걷는다(집을 가로지르지 않게)
+    const CARRY: { r: [number, number][]; far?: boolean }[] = [
+      { r: [[-2.6, 1.8], [-2.6, 3], [-7, 3], [-7, -6.5], [-12.2, -6.5]] }, { r: [[-2.6, 1.8], [-2.6, 3], [12.6, 3], [13.4, 2.4]] },
+      { r: [[-2.6, 1.8], [-2.6, 3], [0, 3], [0, 11.4]] }, { r: [[26, -16.8], [25.4, -18.6], [25, -20.4]], far: true },
     ];
-    const carriers = CARRY.map((c, i) => { const v = villager(i === 3 ? 'v2' : 'v1'); vgroup.add(v.g); return { v, c }; });
+    const carriers = CARRY.map((c, i) => { const v = villager(i === 3 ? 'v2' : 'v1'); const box = new THREE.Mesh(crate, crateMat); box.position.set(0, 1.86, 0); box.castShadow = true; v.g.add(box); vgroup.add(v.g); return { v, c, box }; });
     // 발견(3a): 채집 둘, 채석 둘
     const WORK: { x: number; z: number; kind: 'forage' | 'mine'; ry: number }[] = [
       { x: -12.2, z: -12.2, kind: 'forage', ry: 0.4 }, { x: -10.6, z: -13.4, kind: 'forage', ry: -0.6 },
@@ -409,11 +413,11 @@ export function createScene(canvas: HTMLCanvasElement) {
     const stars = (() => { const r = rng(5), n = 2400, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const u = r() * 2 - 1, t = r() * TAU, s = Math.sqrt(1 - u * u); a.set([s * Math.cos(t) * 9e4, u * 9e4 - ER, s * Math.sin(t) * 9e4], i * 3); } const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(a, 3)); return new THREE.Points(gg, new THREE.PointsMaterial({ color: 0xcfd8e6, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0 })); })();
     stars.frustumCulled = false; scene.add(stars);
     // 지도 위 인물(크게 키운 같은 모델): 만나는 두 주민, 두 나라 부대
-    const MAPS = 95;
+    const MAPS = 105;
     const mvA = villager('v0'), mvB = villager('v3'); mvA.g.scale.setScalar(MAPS); mvB.g.scale.setScalar(MAPS); scene.add(mvA.g, mvB.g);
     const gray = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0x7a7f88 });
     const armyA = Array.from({ length: 7 }, (_, i) => villager(i % 2 ? 'sa' : 'wa')), armyB = Array.from({ length: 7 }, (_, i) => villager(i % 2 ? 'sb' : 'wb'));
-    [...armyA, ...armyB].forEach(v => { v.g.scale.setScalar(MAPS * 0.6); scene.add(v.g); });
+    [...armyA, ...armyB].forEach(v => { v.g.scale.setScalar(MAPS * 0.5); scene.add(v.g); });
     const oceanboat = M.oceanboat;
     const ships = [0, 1, 2, 3].map(() => { const o = mk('oceanboat'); o.scale.setScalar(260); scene.add(o); return o; });
     const SHIP_ROUTES: [number, number][][] = [[[-9, 43], [-35, 38], [-60, 35], [-75, 39]], [[72, 15], [90, 6], [105, -4], [125, -14], [135, -24]], [[5, 5], [-5, -5], [12, -30]], [[121, 31], [130, 34], [140, 37]]];
@@ -453,11 +457,6 @@ export function createScene(canvas: HTMLCanvasElement) {
       else if (icon === 'letter') { g.fillStyle = '#f3e6c4'; g.strokeStyle = '#8a6b45'; rr(cx - 12 * s, cy - 8 * s, 24 * s, 16 * s, 2 * s); g.fill(); g.stroke(); g.beginPath(); g.moveTo(cx - 12 * s, cy - 8 * s); g.lineTo(cx, cy + 1 * s); g.lineTo(cx + 12 * s, cy - 8 * s); g.stroke(); g.fillStyle = '#c9504a'; g.beginPath(); g.arc(cx, cy + 1 * s, 3 * s, 0, TAU); g.fill(); }
       g.globalAlpha = 1;
     }
-    const dashed = (pts: (readonly [number, number, number])[], col: string, a: number, off: number, w = 2) => {
-      if (a <= 0.01 || pts.length < 2) return;
-      g.save(); g.globalAlpha = a; g.strokeStyle = col; g.lineWidth = w; g.setLineDash([6, 6]); g.lineDashOffset = -off; g.lineCap = 'round';
-      g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); g.restore();
-    };
     const puff = (x: number, y: number, t: number, s: number) => { if (t <= 0 || t >= 1) return; for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.4, r = (8 + 14 * eout(t)) * s; g.fillStyle = `rgba(230,225,210,${0.6 * (1 - t)})`; g.beginPath(); g.arc(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.5, (5 + 4 * t) * s, 0, TAU); g.fill(); } };
     const pop = (o: THREE.Object3D, t0: number, k: number, base = 1) => { const on = k >= t0; o.visible = on; if (on) { const u = clamp((k - t0) / 0.07, 0, 1); o.scale.setScalar(base * (u < 1 ? eback(u) * 0.9 + 0.1 : 1)); } return on; };
     const v3 = new THREE.Vector3();
@@ -471,48 +470,105 @@ export function createScene(canvas: HTMLCanvasElement) {
     const TECH_EDGES: [number, number][] = [[0, 3], [1, 4], [1, 5], [2, 5]];
     const FILL = { pottery: [0.08, 0.42], copper: [0.22, 0.62], stone: [0.42, 0.84] } as Record<string, [number, number]>;
 
+    // 하늘(발사 낮 · 마지막 땅거미) — 카메라를 따라다니는 큰 구
+    const skyU = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uA: { value: 0 }, uBg: { value: new THREE.Color(BGC) }, uSunD: { value: new THREE.Vector3(0.75, 0.12, -0.65).normalize() } };
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(2500, 32, 16), new THREE.ShaderMaterial({
+      vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: 'uniform vec3 uTop, uHor, uGlow, uSunD, uBg; uniform float uA; varying vec3 vD; void main(){ vec3 d = normalize(vD); vec3 c = mix(uHor, uTop, smoothstep(-.02, .55, d.y)); c += uGlow * pow(max(dot(d, uSunD), 0.), 5.) * (1. - smoothstep(0., .45, d.y)); gl_FragColor = vec4(mix(uBg, c, uA), 1.); }',
+      uniforms: skyU, side: THREE.BackSide, depthWrite: false, depthTest: false,
+    }));
+    skyDome.renderOrder = -10; skyDome.frustumCulled = false; scene.add(skyDome);
+    // 발사 연기(복셀 상자)
+    const SMN = 120, smoke = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xf2f3f5, emissive: 0x3a3c40 }), SMN);
+    smoke.frustumCulled = false; vgroup.add(smoke);
+    const smj = (() => { const r = rng(808); return Array.from({ length: SMN }, () => [r() * 2 - 1, r() * 2 - 1, r()]); })();
+    const PAD = { x: 13, z: -13 };
+    const rkY6b = (p9: number) => 2 + Math.pow(sm(0.2, 1, p9), 2.3) * 260;
+    const C0 = new THREE.Vector3(0, -ER, 0), UPV = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(1, 0, 0.45).normalize();
+    const rocketSpace = (u: number, out = new THREE.Vector3()) => {
+      const ang = u * u * 0.7, alt = 262 + Math.pow(u, 2) * ER * 0.62;
+      out.copy(UPV).multiplyScalar(Math.cos(ang)).addScaledVector(SIDE, Math.sin(ang));
+      return out.multiplyScalar(ER + alt).add(C0).add(padOff.set(PAD.x * (1 - u), 0, PAD.z * (1 - u)));
+    };
+    const v3b = new THREE.Vector3(), padOff = new THREE.Vector3();
+    const KP = (px: number, py: number, pz: number, tx: number, ty: number, tz: number, fov = 32): Cam => { const dx = px - tx, dy = py - ty, dz = pz - tz, d = Math.hypot(dx, dy, dz); return { tx, ty, tz, az: Math.atan2(dx, dz), el: Math.asin(dy / d), d, fov }; };
+    // 지구본 돌리기(5a 머무는 동안): 가로 드래그 = 지구 자전축, 세로 = 기울기. 손을 떼면 관성, 떠나면 원래 자리로
+    const NORTH = new THREE.Vector3(0, 1, 0).applyMatrix3(ROT).normalize();
+    const drag = { az: 0, el: 0, vaz: 0, down: false, lx: 0, ly: 0, active: false, used: false, last: -1 };
+    canvas.addEventListener('pointerdown', e => { if (!drag.active) return; drag.down = true; drag.lx = e.clientX; drag.ly = e.clientY; drag.vaz = 0; canvas.setPointerCapture?.(e.pointerId); canvas.style.cursor = 'grabbing'; });
+    canvas.addEventListener('pointermove', e => {
+      if (!drag.down) return; const dx = e.clientX - drag.lx, dy = e.clientY - drag.ly; drag.lx = e.clientX; drag.ly = e.clientY;
+      drag.az -= dx * 0.006; drag.vaz = -dx * 0.006; drag.el = clamp(drag.el + dy * 0.004, -0.7, 0.5); drag.used = true;
+    });
+    const endDrag = () => { drag.down = false; canvas.style.cursor = drag.active ? 'grab' : ''; };
+    canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
+    const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ax2 = new THREE.Vector3(), off = new THREE.Vector3();
+    const A = makeAnnot(g, { sans: SANS, fg: FG, muted: MUTED });
+    const CRADLES = [['메소포타미아', 44, 33], ['나일', 31, 27], ['인더스', 69, 27], ['황하', 112, 35], ['메소아메리카', -95, 18], ['안데스', -72, -13]] as const;
+
     renderImpl = (pos, time, ptr) => {
-      const p1 = P(pos, 1), p2 = P(pos, 2), p3 = P(pos, 3), p4 = P(pos, 4), p5 = P(pos, 5), p6 = P(pos, 6), p7 = P(pos, 7), p8 = P(pos, 8);
-      const cityMode = p8 > 0.2;
-      const back = sm(0.8, 0.86, p8);            // 6a 끝: 처음 주민에게로 돌아옴
+      const p1 = P(pos, 1), p2 = P(pos, 2), p3 = P(pos, 3), p4 = P(pos, 4), p5 = P(pos, 5), p6 = P(pos, 6), p7 = P(pos, 7), p8 = P(pos, 8), p9 = P(pos, 9), p10 = P(pos, 10), p11 = P(pos, 11);
+      const cityMode = p8 > 0.25;
+      const back = p11 > 0.07 ? 1 : 0;            // 6d: 처음 주민에게로 돌아옴
       const growK = p2;                            // 2a 진행
       const techK = p4;
+      const dt = drag.last < 0 ? 0 : clamp(time - drag.last, 0, 0.1); drag.last = time;
 
       // ---------- 카메라 ----------
-      const mapD = fitD(26 * DEG, 13 * DEG), frontD = fitD(14 * DEG, 8 * DEG);
+      const mapD = fitD(26 * DEG, 13 * DEG), frontD = fitD(11 * DEG, 6.2 * DEG);
       const K0 = K(0.6, 0.6, 3.8, 0.62, 0.62, 22), K1 = K(0.8, 0.6, 3.6, 0.8, 0.58, 19), K2 = K(0, 0, 1, 0.55, 0.82, fitD(40, 30) * 1.05), K3 = K(9, 0, -6, 0.48, 0.86, fitD(54, 38) * 1.04), K4 = K(-2, 0, -1, 0.6, 0.8, fitD(42, 30));
-      const KM = K(((NAT_B.lon - LON0) / 2) * DEG, 0, -((NAT_B.lat - LAT0) / 2) * DEG, 0, 1.18, mapD), KF = K((MEET.lon - LON0) * DEG, 0, -(MEET.lat - LAT0) * DEG, 0.05, 1.05, frontD);
+      const KM = K(((NAT_B.lon - LON0) / 2) * DEG, 0, -((NAT_B.lat - LAT0) / 2) * DEG, 0, 1.18, mapD), KF = K((MEET.lon - LON0) * DEG, 0, -(MEET.lat - LAT0) * DEG, 0.05, 1.02, frontD);
       const KG = K(0, -ER, 0, 0.0, 0.95, ER * 4.3, 30);
       let c = mixCam(K0, K1, eio(sm(0, 0.35, p1)));
       if (p1 > 0.6) c = mixCam(c, K(-1.2, 0.6, 6.2, 0.9, 0.5, 14), eio(sm(0.6, 1, p1)));
       if (p2 > 0) c = mixCam(c, K2, eio(sm(0, 0.7, p2)));
       if (p3 > 0) c = mixCam(c, K3, eio(p3));
       if (p4 > 0) c = mixCam(c, K4, eio(sm(0, 0.5, p4)));
-      if (p5 > 0) c = mixCam(c, KM, eio(sm(0, 0.5, p5)));
-      if (p6 > 0) c = mixCam(c, KF, eio(sm(0, 0.4, p6)));
-      if (p7 > 0) { const t = eio(sm(0.05, 0.75, p7)); c = mixCam(c, KG, t); }
-      if (p8 > 0) {
-        const dive = eio(sm(0, 0.32, p8)), up = eio(sm(0.32, 0.52, p8)), out = eio(sm(0.52, 0.78, p8));
-        const rkY = Math.pow(sm(0.34, 0.6, p8), 2.2) * 900;
-        const ttx = 13, tty = rkY + 2.5, ttz = -13, cpx = ttx + 16, cpy = Math.max(4, tty - 9), cpz = ttz + 15, dd = Math.hypot(cpx - ttx, cpy - tty, cpz - ttz);
-        const city = K(8, 0.8, -6, 0.5, 0.42, 30), rk = K(ttx, tty, ttz, Math.atan2(cpx - ttx, cpz - ttz), Math.asin((cpy - tty) / dd), dd, 44), space = K(0, -ER, 0, 0.3, 0.95, ER * 4.6, 30);
-        c = mixCam(c, city, dive);
-        if (up > 0) c = mixCam(c, rk, up);
-        if (out > 0) c = mixCam(c, space, out);
-        if (back > 0) c = K(0, 2.2, 3.2, 0.12, -0.34, 5.2, 50);
+      if (p5 > 0) c = mixCam(c, KM, eio(sm(0, 0.45, p5)));
+      if (p6 > 0) c = mixCam(c, KF, eio(sm(0, 0.35, p6)));
+      if (p7 > 0) c = mixCam(c, KG, eio(sm(0.05, 0.75, p7)));
+      const rk = new THREE.Vector3();
+      if (p8 > 0) c = mixCam(c, K(8.5, 1, -8, 0.55, 0.5, 46), eio(p8));                  // 6a: 지구본 → 도시
+      if (p9 > 0) {                                                                       // 6b: 점화 → 상승(낮게 올려다보다 위에서 내려다보는 구도로)
+        const y = rkY6b(p9), e = eio(sm(0.22, 1, p9));
+        c = mixCam(c, KP(PAD.x + 13, 2.6, PAD.z + 15, PAD.x, 5.5, PAD.z, 46), eio(sm(0, 0.22, p9)));
+        if (p9 > 0.22) c = mixCam(c, KP(PAD.x + lerp(13, 46, e), lerp(2.6, y + 34, e), PAD.z + lerp(15, 44, e), PAD.x, y + 2, PAD.z, 44), e);
       }
+      if (p10 > 0) {                                                                      // 6c: 로켓을 따라가다 지구 밖으로 빠짐
+        rocketSpace(p10, rk);
+        const ch = KP(rk.x + 46, rk.y + 34, rk.z + 44, rk.x, rk.y + 2, rk.z, 44);
+        c = mixCam(ch, K(0, -ER, 0, 0.45, 0.85, ER * 3.9, 30), eio(sm(0.1, 1, p10)));
+      }
+      if (back) { const k = sm(0.1, 1, p11); c = KP(lerp(2.9, 2.2, k), lerp(0.9, 1.05, k), lerp(12.6, 11.7, k), -1.8, 1.55, 7.7, 44); }
       if (ptr.on && pos < 4.5) { c.az += (ptr.x / W - 0.5) * 0.04; }
-      if (pos >= 7 && p8 === 0) c.az += Math.sin(time * 0.15) * 0.03;
       camAt(c);
+      // 지구본 돌리기
+      drag.active = drag.down || (pos > 6.6 && pos < 7.35);
+      canvas.style.cursor = drag.active ? (drag.down ? 'grabbing' : 'grab') : '';
+      if (drag.active) { if (!drag.down) { drag.az += drag.vaz; drag.vaz *= Math.pow(0.9, dt * 60); drag.az += dt * 0.05; } }
+      else { const k = 1 - Math.exp(-dt * 3); drag.az = Math.atan2(Math.sin(drag.az), Math.cos(drag.az)) * (1 - k); drag.el *= 1 - k; drag.vaz = 0; }
+      const gw = sm(0.6, 1, p7) * (1 - sm(0, 0.3, p8));
+      if (gw > 0 && (Math.abs(drag.az) + Math.abs(drag.el)) > 1e-4) {
+        off.copy(camera.position).sub(C0);
+        qa.setFromAxisAngle(NORTH, drag.az * gw); off.applyQuaternion(qa);
+        ax2.crossVectors(NORTH, off).normalize(); qb.setFromAxisAngle(ax2, drag.el * gw); off.applyQuaternion(qb);
+        camera.position.copy(C0).add(off); camera.up.copy(UPV).lerp(NORTH, gw).normalize(); camera.lookAt(C0); camera.updateMatrixWorld();
+      }
       const dCam = c.d;
       scene.fog = null;
-      eU.uFogN.value = dCam * 1.6; eU.uFogF.value = dCam * 4 + ER * 0.0;
+      eU.uFogN.value = Math.max(dCam * 1.6, camera.position.y * 4); eU.uFogF.value = Math.max(dCam * 4, camera.position.y * 14);
       if (dCam > 3000) { eU.uFogN.value = 1e9; eU.uFogF.value = 2e9; }
+      // 빛·하늘: 6b 낮 하늘, 6c 우주로 어두워짐, 6d 땅거미
+      const dayA = Math.max(sm(0.55, 1, p8), sm(0, 0.3, p9)) * (1 - sm(0.25, 0.75, p10));
+      skyU.uA.value = Math.max(dayA, back); skyDome.visible = skyU.uA.value > 0.01; skyDome.position.copy(camera.position);
+      if (back) { skyU.uTop.value.setRGB(0.035, 0.06, 0.14); skyU.uHor.value.setRGB(0.22, 0.18, 0.28); skyU.uGlow.value.setRGB(0.9, 0.48, 0.28); }
+      else { skyU.uTop.value.setRGB(0.22, 0.4, 0.64); skyU.uHor.value.setRGB(0.68, 0.79, 0.88); skyU.uGlow.value.setRGB(0.5, 0.42, 0.3); }
+      sun.color.set(back ? 0xff9a5c : 0xfff1dc); sun.intensity = back ? 1.0 : 2.1;
+      hemi.color.set(back ? 0x7d93c8 : 0xdde8ff); hemi.groundColor.set(back ? 0x241c2c : 0x40382a); hemi.intensity = back ? 1.0 : 1.25; warm.intensity = back ? 3.5 : 0;
+      renderer.setClearColor(BGC);
 
       // ---------- 마을 ----------
       vgroup.visible = dCam < 6000 || back > 0;
-      { const sky = sm(0.3, 0.42, p8) * (1 - sm(0.55, 0.75, p8)) + back * 0.8; renderer.setClearColor(tmpC.set(BGC).lerp(new THREE.Color(0.2, 0.3, 0.45), sky)); }
-      // 땅 색: 길 닳기, 도시 모드 포장
       const wearK = growK + (p3 > 0 ? 1 : 0);
       tiles.forEach((t, i) => {
         let w = 0;
@@ -523,14 +579,11 @@ export function createScene(canvas: HTMLCanvasElement) {
         ground.setColorAt(i, tmpC);
       });
       ground.instanceColor!.needsUpdate = true;
-      // 첫 나무 → 그루터기
       const fall = sm(0.43, 0.5, p1);
       tree1.o.visible = fall < 1; tree1.o.rotation.z = -fall * 1.45; tree1.o.position.y = 0;
       tree1.stump.visible = fall >= 1 && growK < 0.24;
-      // 첫 움집: 비계 3단 → 움집
       const bk = sm(0.7, 0.9, p1);
       scaf.forEach((s, i) => { s.visible = p1 >= 0.7 && p1 < 0.9 && Math.floor(bk * 2.999) === i; });
-      // 집터: 2a 에서 생기고 개축, 3a 석조 건축 켜지면 석조로, 6a 도시 모드
       const stoneOn = techK >= FILL.stone[1];
       lotObjs.forEach(({ l, stages, city }, i) => {
         const sw = i === 0 ? [0.9, 0.3, 0.5] : [l.t, l.t + 0.16, l.t + 0.3];
@@ -538,40 +591,38 @@ export function createScene(canvas: HTMLCanvasElement) {
         if (i === 0) { if (p1 >= 0.9) st = 0; if (growK >= sw[1]) st = 1; if (growK >= sw[2]) st = 2; }
         else { for (let n = 0; n < 3; n++) if (growK >= sw[n]) st = n; }
         if (stoneOn && st >= 1) st = 3;
-        const showCity = cityMode;
         stages.forEach((o, n) => {
-          o.visible = !showCity && st === n;
+          o.visible = !cityMode && st === n;
           if (!o.visible) return;
           const k = n === 3 ? techK : i === 0 && n === 0 ? p1 : growK, t0 = n === 3 ? FILL.stone[1] : sw[n];
           const u = clamp((k - t0) / 0.06, 0, 1); o.scale.setScalar(u < 1 ? 0.15 + 0.85 * eback(u) : 1);
         });
-        city.visible = showCity && i > 0;
-        if (showCity && i === 0) { stages.forEach((o, n) => (o.visible = n === 0)); stages[0].scale.setScalar(1); }
-        if (back > 0 && i === 0) stages.forEach((o, n) => { o.visible = n === 0; o.scale.setScalar(1); });
+        city.visible = cityMode && i > 0 && !(back && Math.hypot(l.x + 1.8, l.z - 7.7) < 9);   // 6d: 카메라 앞을 막는 건물은 뺀다
+        if (cityMode && i === 0) { stages.forEach((o, n) => (o.visible = n === 0)); stages[0].scale.setScalar(1); }   // 첫 움집은 도시 한가운데 그대로
       });
-      // 주변 나무: 집터·길이 생기면 베어짐
       trees.forEach(t => { const lot = LOTS.find(l => Math.hypot(l.x - t.x, l.z - t.z) < 3.2); const cut = lot ? growK >= lot.t - 0.04 && lot.t > 0 : false; t.o.visible = !cut; t.stump.visible = cut && !cityMode; });
-      // 마을 시설
-      const showV = (o: THREE.Object3D, on: boolean) => (o.visible = on);
       const g2 = p2 > 0 || pos >= 2;
       townhall.forEach(o => (o.visible = false));
       if (cityMode) townhall[2].visible = true;
-      else if (!back && g2) { if (growK >= 0.62) pop(townhall[1], 0.62, growK); else if (growK >= 0.22) pop(townhall[0], 0.22, growK); }
+      else if (g2) { if (growK >= 0.62) pop(townhall[1], 0.62, growK); else if (growK >= 0.22) pop(townhall[0], 0.22, growK); }
       storehouse.visible = g2 && pop(storehouse, 0.34, growK); well.visible = g2 && pop(well, 0.44, growK); lumber.visible = g2 && pop(lumber, 0.5, growK);
       farms.forEach((f, fi) => { const st0 = 0.28 + fi * 0.06, stg = !g2 || cityMode || growK < st0 ? -1 : p3 > 0 || pos >= 3 ? 3 : Math.min(3, Math.floor((growK - st0) * 9)); f.c.forEach((o, sIdx) => (o.visible = sIdx === stg)); });
       kiln.visible = pop(kiln, FILL.pottery[1], techK) && !cityMode; smith.visible = pop(smith, FILL.copper[1], techK) && !cityMode;
       const p2b = p3 > 0 || pos >= 3;
       far.store.visible = far.h1.visible = far.h2.visible = (growK > 0.55 || pos >= 3) && !cityMode; far.site.visible = p2b && !cityMode;
       sites.forEach(s => (s.visible = p2b && pos < 4.6 && !cityMode));
-      launch.visible = shipyard.visible = cityMode; rocket.visible = cityMode && !back;
-      // 창고 더미
-      const mainN = p2b ? 6 + Math.round(2 * Math.sin(time * 1.3)) : 0, farN = p2b ? Math.round(7 * (1 - sm(0.05, 0.62, p3))) : 0;
+      launch.visible = shipyard.visible = cityMode;
+      const farLevel = 1 - sm(0.05, 0.62, p3);
+      const mainN = p2b ? 6 + Math.round(2 * Math.sin(time * 1.3)) : 0, farN = p2b ? Math.round(7 * farLevel) : 0;
       pileMain.forEach((m, i) => (m.visible = i < mainN && !cityMode)); pileFar.forEach((m, i) => (m.visible = i < farN && !cityMode && pos < 4.6));
 
       // 주민 A·B
-      const showA = !cityMode || back > 0;
-      vA.g.visible = showA && (pos < 2.7 || back > 0); vB.g.visible = pos < 2.3 && !cityMode;
-      if (back > 0) { vA.g.position.set(0, 0, 3.2); vA.g.rotation.y = Math.PI + 0.12; pose(vA, 'look', 0); vB.g.visible = false; }
+      vA.g.visible = (!cityMode && pos < 2.7) || back > 0; vB.g.visible = pos < 2.3 && !cityMode;
+      if (back) {
+        vA.g.position.set(-1.8, 0, 7.7); face(vA, 2.6, 3.4); pose(vA, 'idle', 0);
+        const k = sm(0.12, 0.5, p11), pt = sm(0.42, 0.72, p11);
+        vA.head.rotation.set(0.6 * k, -0.35 * k, 0); vA.armR.rotation.x = -2.75 * pt; vA.armR.rotation.z = -0.25 * pt; vA.armL.rotation.x = 0.05;
+      }
       else if (p1 <= 0) { vA.g.position.set(-0.6, 0, 4.6); face(vA, 0.4, 1); pose(vA, 'idle', time * 0.25); }
       else {
         const A0: [number, number] = [-0.6, 4.6], T: [number, number] = [3.7, 1.25], H0: [number, number] = [-1.8, 7.5];
@@ -583,24 +634,23 @@ export function createScene(canvas: HTMLCanvasElement) {
         else { vA.g.position.set(H0[0], 0, H0[1] + 0.2); face(vA, 0.2, 1); pose(vA, 'idle', time * 0.2); }
         if (p2 > 0) { const [x, z, dx, dz] = along([H0, [-1, 4], [0, 3], [7, 3]], (time * 0.05) % 1); vA.g.position.set(x, 0, z); face(vA, dx, dz); pose(vA, 'walk', time * 1.6); }
       }
-      if (!back) { vB.g.position.set(1.1, 0, 4.1); face(vB, -0.6, 1); pose(vB, p1 > 0.1 && p1 < 0.9 ? 'idle' : 'idle', time * 0.22 + 0.3); }
-      // 오가는 주민
+      if (!back) { vB.g.position.set(1.1, 0, 4.1); face(vB, -0.6, 1); pose(vB, 'idle', time * 0.22 + 0.3); }
       walkers.forEach((w, i) => {
-        const on = g2 && growK >= 0.06 + i * 0.05 && !cityMode && pos < 4.6;
+        const on = (g2 && growK >= 0.06 + i * 0.05 && pos < 4.6) || (cityMode && i % 2 === 0);
         w.v.g.visible = on; if (!on) return;
         const u = (time * w.sp + w.off) % 2, uu = u < 1 ? u : 2 - u;
         const [x, z, dx, dz] = along(w.r, uu); w.v.g.position.set(x, 0, z); face(w.v, u < 1 ? dx : -dx, u < 1 ? dz : -dz); pose(w.v, 'walk', time * 1.7 + i);
       });
-      // 운반
-      carriers.forEach(({ v, c: cr }, i) => {
+      const carryPos: { u: number; r: [number, number][]; out: boolean; stalled: boolean }[] = [];
+      carriers.forEach(({ v, c: cr, box }, i) => {
         const on = p2b && pos < 4.6 && !cityMode; v.g.visible = on; if (!on) return;
-        const stalled = cr.far && p3 > 0.62;
-        if (stalled) { v.g.position.set(cr.a[0] + 0.6, 0, cr.a[1] - 0.4); face(v, 0, 1); pose(v, 'idle', time * 0.2); return; }
-        const u = (time * 0.12 + i * 0.27) % 2, uu = u < 1 ? u : 2 - u;
-        const [x, z, dx, dz] = along([cr.a, cr.b], uu); v.g.position.set(x, 0, z); face(v, u < 1 ? dx : -dx, u < 1 ? dz : -dz); pose(v, 'walk', time * 1.8 + i);
-        v.bag.visible = u < 1; if (u < 1) { v.armL.rotation.x = v.armR.rotation.x = -2.8; }
+        const stalled = !!cr.far && p3 > 0.62;
+        if (stalled) { v.g.position.set(cr.r[0][0] + 0.6, 0, cr.r[0][1] - 0.4); face(v, 0, 1); pose(v, 'idle', time * 0.2); box.visible = false; return; }
+        const u = (time * (cr.far ? 0.22 : 0.075) + i * 0.27) % 2, out = u < 1, uu = out ? u : 2 - u;
+        const [x, z, dx, dz] = along(cr.r, uu); v.g.position.set(x, 0, z); face(v, out ? dx : -dx, out ? dz : -dz); pose(v, 'walk', time * 1.8 + i);
+        box.visible = out; if (out) { v.armL.rotation.x = v.armR.rotation.x = -2.9; }
+        carryPos.push({ u: uu, r: cr.r, out, stalled });
       });
-      // 일하는 주민(3a), 구리 제련 뒤 구리 도끼
       const copperOn = techK >= FILL.copper[1];
       workers.forEach(({ v, w }, i) => {
         const on = (p4 > 0 || (pos >= 4 && pos < 4.6)) && !cityMode && pos < 4.6; v.g.visible = on; if (!on) return;
@@ -611,8 +661,7 @@ export function createScene(canvas: HTMLCanvasElement) {
       const morph = p7 > 0 ? eio(sm(0.12, 0.7, p7)) : 0;
       eU.uMorph.value = morph;
       eU.uGreen.value = 1 - sm(0.3, 0.7, morph);
-      earth.visible = back === 0;
-      // 영토: 4a 두 나라 → 5a 발상지에서 번짐
+      earth.visible = !back;
       const natA = eU.uNat.value as THREE.Vector4[];
       const mapOn = sm(0.15, 0.45, p5);
       natA[0].z = 4.2 + 3 * sm(0.2, 0.9, p7); natA[0].w = mapOn;
@@ -622,31 +671,28 @@ export function createScene(canvas: HTMLCanvasElement) {
       natA[8].z = 6 * sm(0.75, 1, p7); natA[8].w = sm(0.75, 0.85, p7);
       natA[9].z = 7 * sm(0.8, 1, p7); natA[9].w = sm(0.8, 0.9, p7);
       if (p8 > 0) { natA.forEach((n, i) => { if (i >= 2) { n.z = Math.max(n.z, [10, 9, 8, 11, 9, 8, 6, 7][i - 2] * 1.25); n.w = 1; } }); }
-      // 안개: 4a 끝에서 걷힘
+      { const hide = sm(0.05, 0.3, p9) * (1 - sm(0.2, 0.6, p10)); if (hide > 0) natA.forEach(n => (n.w *= 1 - hide)); }
       const fogW = eU.uFogW.value as THREE.Vector4;
       fogW.z = p5 > 0 && p7 < 0.3 ? 9 : 0; fogW.w = 30 * sm(0.86, 1, p5);
-      stars.material.opacity = sm(3000, 12000, dCam);
-      // 지도 위 인물
+      stars.material.opacity = back ? 0.9 : sm(3000, 12000, dCam);
       const figOn = p5 > 0.3 && p7 < 0.15;
       mvA.g.visible = mvB.g.visible = figOn && p6 < 0.25;
+      const meetU = sm(0.3, 0.55, p5), homeU = sm(0.58, 0.9, p5);
       if (mvA.g.visible) {
-        const meetU = sm(0.3, 0.55, p5), homeU = sm(0.58, 0.9, p5);
         const aLL: [number, number] = homeU > 0 ? [lerp(MEET.lon - 0.25, LON0 + 0.4, homeU), lerp(MEET.lat, LAT0 + 0.2, homeU)] : [lerp(MEET.lon - 1.6, MEET.lon - 0.25, meetU), MEET.lat];
         const bLL: [number, number] = [lerp(MEET.lon + 1.6, MEET.lon + 0.25, meetU), MEET.lat + 0.05];
         earthPos(aLL[0], aLL[1], Math.max(0, heightAt(aLL[0], aLL[1])) * EXAG, 0, mvA.g.position); earthPos(bLL[0], bLL[1], Math.max(0, heightAt(bLL[0], bLL[1])) * EXAG, 0, mvB.g.position);
         face(mvA, homeU > 0 ? -1 : 1, homeU > 0 ? 0.15 : 0); face(mvB, -1, 0);
-        pose(mvA, meetU < 1 || homeU > 0 && homeU < 1 ? 'walk' : 'idle', time * 1.6); pose(mvB, meetU < 1 ? 'walk' : 'idle', time * 1.6 + 0.5);
+        pose(mvA, meetU < 1 || (homeU > 0 && homeU < 1) ? 'walk' : 'idle', time * 1.6); pose(mvB, meetU < 1 ? 'walk' : 'idle', time * 1.6 + 0.5);
       }
-      // 두 나라 부대(4b)
       const armyOn = p6 > 0.1 && p7 < 0.2;
-      const cutAt = 0.55;
+      const cutAt = 0.55, gather = eio(sm(0.1, 0.5, p6)), clash = sm(0.45, 0.65, p6);
       [armyA, armyB].forEach((army, s) => army.forEach((v, i) => {
         v.g.visible = armyOn; if (!armyOn) return;
-        const gather = eio(sm(0.1, 0.5, p6)), clash = sm(0.45, 0.65, p6);
         const row = i % 4, col = Math.floor(i / 4);
         const startLon = s === 0 ? LON0 + 1.5 : NAT_B.lon - 1.5, startLat = (s === 0 ? LAT0 : NAT_B.lat) + (row - 1.5) * 0.35;
-        const frontLon = MEET.lon + (s === 0 ? -0.55 - col * 0.35 : 0.55 + col * 0.35) + (s === 0 ? 0.25 : -0.25) * clash;
-        const frontLat = MEET.lat + (row - 1.5) * 0.32;
+        const frontLon = MEET.lon + (s === 0 ? -0.5 - col * 0.32 : 0.5 + col * 0.32) + (s === 0 ? 0.22 : -0.22) * clash;
+        const frontLat = MEET.lat + (row - 1.5) * 0.3;
         const lo = lerp(startLon, frontLon, gather), la = lerp(startLat, frontLat, gather);
         earthPos(lo, la, Math.max(0, heightAt(lo, la)) * EXAG, 0, v.g.position);
         face(v, s === 0 ? 1 : -1, 0);
@@ -654,20 +700,34 @@ export function createScene(canvas: HTMLCanvasElement) {
         setMat(v.g, stopped ? gray : matS);
         pose(v, stopped ? 'still' : gather < 1 ? 'walk' : 'fight', time * 1.5 + i * 0.3, i % 2 ? 'sword' : 'club');
       }));
-      // 배(5a)
       ships.forEach((o, i) => {
         const u = sm(0.42 + i * 0.05, 0.92, p7); o.visible = p7 > 0.42 && p8 === 0 && u < 1 && u > 0;
         if (!o.visible) return;
         const [lo, la, dlo, dla] = along(SHIP_ROUTES[i], u);
         earthPos(lo, la, 4, morph, o.position);
         const ahead = earthPos(lo + dlo * 0.01, la + dla * 0.01, 4, morph, new THREE.Vector3());
-        const up = morph > 0.5 ? o.position.clone().sub(new THREE.Vector3(0, -ER, 0)).normalize() : new THREE.Vector3(0, 1, 0);
+        const up = morph > 0.5 ? o.position.clone().sub(C0).normalize() : new THREE.Vector3(0, 1, 0);
         o.up.copy(up); o.lookAt(ahead); o.rotateY(Math.PI);
       });
-      // 로켓(6a)
-      const lift = sm(0.34, 0.6, p8);
-      rocket.position.set(launch.position.x, Math.pow(lift, 2.2) * 900, launch.position.z);
-      flame.visible = lift > 0 && lift < 1; flame.position.y = -0.4; flame.scale.set(1, 0.8 + Math.sin(time * 40) * 0.2 + lift * 2, 1);
+      // 로켓: 6b 점화·상승 → 6c 궤도로
+      rocket.visible = cityMode && !back;
+      if (p10 > 0) { rocketSpace(p10, rocket.position); const d2 = rocketSpace(Math.min(1, p10 + 0.01), new THREE.Vector3()).sub(rocket.position).normalize(); rocket.quaternion.setFromUnitVectors(UPV, d2); }
+      else { const sh = p9 > 0.02 && p9 < 0.3 ? Math.sin(time * 70) * 0.03 : 0; rocket.position.set(PAD.x + sh, rkY6b(p9) - 2, PAD.z); rocket.quaternion.identity(); }
+      flame.visible = p9 > 0.03 && p10 < 0.6; flame.position.y = -0.4; flame.scale.set(1 + sm(0.03, 0.2, p9) * 0.4, 0.8 + Math.sin(time * 40) * 0.2 + sm(0.2, 0.6, p9) * 2.5, 1 + sm(0.03, 0.2, p9) * 0.4);
+      { // 연기 상자: 점화 때 땅에서 부풀고, 상승하며 기둥으로 남는다
+        const ign = sm(0.02, 0.22, p9), asc = sm(0.2, 1, p9), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), eu = new THREE.Euler();
+        const smokeOn = p9 > 0.02 && p10 < 0.7 && !back;
+        smoke.visible = smokeOn;
+        if (smokeOn) for (let i = 0; i < SMN; i++) {
+          const [jx, jz, jr] = smj[i];
+          let size = 0, x = PAD.x, y = 0, z = PAD.z;
+          if (i < 30) { const age = clamp(ign * 1.3 - (i / 30) * 0.5, 0, 1) * 0.6 + asc * 0.7; if (age > 0) { const a2 = (i / 30) * TAU + jr; x += Math.cos(a2) * (1 + age * 4.5); z += Math.sin(a2) * (1 + age * 4.5); y = 0.3 + age * (0.6 + jr); size = 0.5 + age * 1.3; } }
+          else { const b = (i - 30) / (SMN - 30); if (asc > b) { const age = asc - b; y = 2 + Math.pow(b, 2.3) * 260; x += jx * (0.3 + age * 3); z += jz * (0.3 + age * 3); size = Math.min(2.6, 0.5 + age * 5) * (1 - sm(0.8, 1, age)); } }
+          q.setFromEuler(eu.set(jx, jz, jr)); sc.setScalar(Math.max(0.0001, size)); ps.set(x, y, z);
+          smoke.setMatrixAt(i, m4.compose(ps, q, sc));
+        }
+        smoke.instanceMatrix.needsUpdate = true;
+      }
 
       renderer.render(scene, camera);
 
@@ -677,146 +737,149 @@ export function createScene(canvas: HTMLCanvasElement) {
       if (!mobile) { const gr = g.createLinearGradient(0, 0, V.x, 0); gr.addColorStop(0, alpha(BGC, 0.94)); gr.addColorStop(0.6, alpha(BGC, 0.62)); gr.addColorStop(1, alpha(BGC, 0)); g.fillStyle = gr; g.fillRect(0, 0, V.x, Hh); }
       else { const gr = g.createLinearGradient(0, Hh * 0.55, 0, Hh); gr.addColorStop(0, alpha(BGC, 0)); gr.addColorStop(0.35, alpha(BGC, 0.92)); gr.addColorStop(1, alpha(BGC, 1)); g.fillStyle = gr; g.fillRect(0, Hh * 0.55, W, Hh * 0.45); }
       { const gr = g.createLinearGradient(0, Hh - 120, 0, Hh); gr.addColorStop(0, alpha(BGC, 0)); gr.addColorStop(1, alpha(BGC, 0.75)); g.fillStyle = gr; g.fillRect(0, Hh - 120, W, 120); }
-      const s = mobile ? 0.8 : 1, fs = mobile ? 10 : 12;
+      const s = mobile ? 0.8 : 1, csz = mobile ? 10 : 12;
+      const P3 = (x: number, y: number, z: number) => proj(v3.set(x, y, z));
 
-      // 1a·1b: 말풍선(빈 → 배고픔 → 나무 → 집)
+      // 1a·1b: 말풍선(빈 → 배고픔 → 나무 → 집) + 걸어간 길
       if (pos < 1.95 && !back) {
         const hp = proj(worldOf(vA.head, 1.0));
         let icon = 'empty', a = 0.9;
         if (p1 > 0) { icon = p1 < 0.13 ? 'hunger' : p1 < 0.33 ? 'tree' : 'house'; a = p1 >= 0.33 && p1 < 0.5 ? 0 : 1 - sm(0.86, 0.94, p1); }
-        const bob = Math.sin(time * 2) * 2;
-        bubble(hp[0], hp[1] + bob, a, icon, s);
-        // 걸어간 길
+        bubble(hp[0], hp[1] + Math.sin(time * 2) * 2, a, icon, s);
         if (p1 > 0.1) {
           const pts: (readonly [number, number, number])[] = [];
           const segs: [[number, number][], number, number][] = [[[[-0.6, 4.6], [1, 3.6], [3.7, 1.25]], 0.1, 0.33], [[[3.7, 1.25], [1, 3.6], [-1, 4.2], [-1.8, 7.5]], 0.5, 0.7]];
-          for (const [pp, a0, a1] of segs) { const u = sm(a0, a1, p1); if (u <= 0) continue; for (let q = 0; q <= 24; q++) { const [x, z] = along(pp, (q / 24) * u); pts.push(proj(v3.set(x, 0.05, z))); } }
-          g.save(); g.shadowColor = 'rgba(255,214,140,.9)'; g.shadowBlur = 10; g.globalAlpha = 0.85 * (1 - sm(0, 0.4, p2)); g.strokeStyle = '#ffd78c'; g.lineWidth = 2.4; g.lineCap = 'round'; g.lineJoin = 'round';
-          g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); g.restore();
+          for (const [pp, a0, a1] of segs) { const u = sm(a0, a1, p1); if (u <= 0) continue; for (let q = 0; q <= 24; q++) { const [x, z] = along(pp, (q / 24) * u); pts.push(P3(x, 0.05, z)); } }
+          A.comet(pts, 1, { col: '#ffd78c', tail: 4000, w: 2, a: 0.85 * (1 - sm(0, 0.4, p2)) });
         }
-        if (p1 >= 0.9 && p1 < 1) { const hp2 = proj(v3.set(LOTS[0].x, 0.5, LOTS[0].z)); puff(hp2[0], hp2[1], sm(0.9, 1, p1), s); }
+        if (p1 >= 0.9 && p1 < 1) { const hp2 = P3(LOTS[0].x, 0.5, LOTS[0].z); puff(hp2[0], hp2[1], sm(0.9, 1, p1), s); }
       }
-      // 2a: 개축 먼지
-      if (p2 > 0 && p2 < 1) lotObjs.forEach(({ l }, i) => { if (i === 0) return; for (const tt of [l.t, l.t + 0.16, l.t + 0.3]) { const u = (growK - tt) / 0.07; if (u > 0 && u < 1) { const sp = proj(v3.set(l.x, 0.4, l.z)); puff(sp[0], sp[1], u, s * 0.7); } } });
-      // 2b: 물자 점선 + 멈춘 공사장
+      if (p2 > 0 && p2 < 1) lotObjs.forEach(({ l }, i) => { if (i === 0) return; for (const tt of [l.t, l.t + 0.16, l.t + 0.3]) { const u = (growK - tt) / 0.07; if (u > 0 && u < 1) { const sp = P3(l.x, 0.4, l.z); puff(sp[0], sp[1], u, s * 0.7); } } });
+      // 2b: 짐 진 주민 뒤로 빛 꼬리, 창고 칩(재고 눈금), 먼 도시는 창고가 비면 공사 멈춤
       const flowA = sm(0.05, 0.3, p3) * (1 - sm(0, 0.3, p4));
       if (flowA > 0) {
-        CARRY.forEach(cr => {
-          const stalled = cr.far && p3 > 0.62;
-          const pts = [0, 0.25, 0.5, 0.75, 1].map(u => proj(v3.set(lerp(cr.a[0], cr.b[0], u), 0.1, lerp(cr.a[1], cr.b[1], u))));
-          dashed(pts, stalled ? 'rgba(201,80,74,.9)' : '#ffd78c', flowA * (stalled ? 0.6 : 0.95), stalled ? 0 : time * 30, 2.2);
+        carryPos.forEach(cp => {
+          if (cp.stalled || !cp.out) return;
+          const pts: (readonly [number, number, number])[] = [];
+          for (let q = 0; q <= 10; q++) { const [x, z] = along(cp.r, Math.max(0, cp.u - 0.22) + (q / 10) * Math.min(cp.u, 0.22)); pts.push(P3(x, 0.06, z)); }
+          A.comet(pts, 1, { col: '#ffd78c', tail: 4000, w: 2.2, a: flowA });
         });
-        // 먼 도시 → 본 도시 길(국가 합계가 아니라 도시 창고)
-        const sp = proj(v3.set(25, 2.6, -21.6));
-        bubble(sp[0], sp[1], sm(0.66, 0.78, p3) * flowA, 'pause', s);
-        const lab = (x: number, z: number, t: string, a: number) => { const q = proj(v3.set(x, 0, z)); g.globalAlpha = a; g.font = SANS(fs, 600); g.textAlign = 'center'; g.fillStyle = FG; g.fillText(t, q[0], q[1] + 22); g.globalAlpha = 1; };
-        lab(-2.6, 2.6, '창고', flowA * 0.9); lab(26, -15.6, '먼 도시 창고', flowA * 0.9);
+        const st = P3(-2.6, 3.2, 0.6), fs2 = P3(26, 3.2, -18), site = P3(25, 1.6, -21.6);
+        A.callout(st[0], st[1], '창고', { a: flowA, dot: '#5fc4a8', gauge: 0.72 + 0.08 * Math.sin(time * 1.3), gaugeCol: '#5fc4a8', size: csz, dir: -1 });
+        const empty = farLevel < 0.02;
+        A.callout(fs2[0], fs2[1], '먼 도시 창고', { a: flowA, tone: empty ? 'warn' : 'default', sub: empty ? '비었음' : undefined, gauge: farLevel, gaugeCol: farLevel < 0.3 ? '#f0605a' : '#e2b45c', size: csz, dir: -1 });
+        const stopA = sm(0.66, 0.8, p3) * flowA;
+        if (stopA > 0) { A.pulse(site[0], site[1], time * 0.8, '#f0605a', 16, stopA); A.callout(site[0], site[1], '자재 없음', { a: stopA, tone: 'warn', sub: '공사 멈춤', size: csz, dir: 1, rise: 26 }); }
       }
       // 3a: 기술 나무 + 빛 조각
       const tA = sm(0, 0.18, p4) * (1 - sm(0, 0.25, p5));
       if (tA > 0) {
         const pw = mobile ? 170 : 250, ph = mobile ? 120 : 168, px = V.x + V.w - pw - 6, py = V.y + 6;
-        g.globalAlpha = tA; g.fillStyle = 'rgba(12,16,22,.92)'; rr(px, py, pw, ph, 12); g.fill(); g.strokeStyle = LINE; g.lineWidth = 1; g.stroke();
-        g.fillStyle = MUTED; g.font = SANS(fs, 600); g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText('발견의 나무', px + 14, py + 12);
+        g.globalAlpha = tA; g.fillStyle = 'rgba(9,13,19,.86)'; rr(px, py, pw, ph, 12); g.fill(); g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1; g.stroke();
+        g.fillStyle = MUTED; g.font = SANS(csz, 600); g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText('발견의 나무', px + 14, py + 12);
         const nx = (t: { x: number; y: number }) => px + 22 + t.x * (pw * 0.52), ny = (t: { x: number; y: number }) => py + 44 + t.y * ((ph - 60) / 2);
         const fillOf = (id: string) => FILL[id] ? sm(FILL[id][0], FILL[id][1], techK) : 1;
-        TECH_EDGES.forEach(([a, b]) => { const A = TECH[a], Bn = TECH[b]; g.strokeStyle = alpha(FG, 0.18 + 0.4 * (fillOf(Bn.id) >= 1 ? 1 : 0)); g.lineWidth = 1.4; g.beginPath(); g.moveTo(nx(A) + 52, ny(A) + 9); g.lineTo(nx(Bn) - 4, ny(Bn) + 9); g.stroke(); });
+        TECH_EDGES.forEach(([a, b]) => { const Aa = TECH[a], Bn = TECH[b]; g.strokeStyle = alpha(FG, 0.18 + 0.4 * (fillOf(Bn.id) >= 1 ? 1 : 0)); g.lineWidth = 1.4; g.beginPath(); g.moveTo(nx(Aa) + 52, ny(Aa) + 9); g.lineTo(nx(Bn) - 4, ny(Bn) + 9); g.stroke(); });
         TECH.forEach(t => {
           const f = fillOf(t.id), on = f >= 1, x = nx(t), y = ny(t), w = mobile ? 66 : 92, h = 18;
           g.fillStyle = '#141b24'; rr(x - 4, y, w, h, 9); g.fill();
           g.fillStyle = alpha(ACC, on ? 0.95 : 0.55); rr(x - 4, y, w * f, h, 9); g.fill();
           if (on && t.lit === 0) { g.save(); g.shadowColor = ACC; g.shadowBlur = 14; g.strokeStyle = ACC; rr(x - 4, y, w, h, 9); g.stroke(); g.restore(); }
-          g.fillStyle = on ? '#14110a' : FG; g.font = SANS(fs - 1, 700); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t.name, x - 4 + w / 2, y + h / 2 + 0.5);
+          g.fillStyle = on ? '#14110a' : FG; g.font = SANS(csz - 1, 700); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t.name, x - 4 + w / 2, y + h / 2 + 0.5);
         });
-        // 일한 자리 → 마디로 날아가는 빛 조각
         workers.forEach(({ w }, wi) => {
           const target = w.kind === 'forage' ? TECH[3] : wi === 2 ? TECH[4] : TECH[5];
           const range = FILL[target.id];
-          const from = proj(v3.set(w.x, 1.4, w.z)), to = [nx(target) + 40, ny(target) + 9];
+          const from = P3(w.x, 1.4, w.z), to = [nx(target) + 40, ny(target) + 9];
           for (let q = 0; q < 6; q++) {
             const t0 = range[0] - 0.06 + q * ((range[1] - range[0]) / 6), u = (techK - t0) / 0.16;
             if (u <= 0 || u >= 1) continue;
-            const e = eio(u), mx = lerp(from[0], to[0], 0.5), my = Math.min(from[1], to[1]) - 80;
-            const x = (1 - e) * (1 - e) * from[0] + 2 * e * (1 - e) * mx + e * e * to[0], y = (1 - e) * (1 - e) * from[1] + 2 * e * (1 - e) * my + e * e * to[1];
-            g.save(); g.shadowColor = ACC; g.shadowBlur = 12; g.fillStyle = `rgba(255,224,150,${0.95 * tA})`; g.beginPath(); g.arc(x, y, 3.2, 0, TAU); g.fill(); g.restore();
+            const pts: [number, number][] = [];
+            const mx = lerp(from[0], to[0], 0.5), my = Math.min(from[1], to[1]) - 80;
+            for (let k2 = 0; k2 <= 12; k2++) { const e = eio(u) * (k2 / 12); pts.push([(1 - e) * (1 - e) * from[0] + 2 * e * (1 - e) * mx + e * e * to[0], (1 - e) * (1 - e) * from[1] + 2 * e * (1 - e) * my + e * e * to[1]]); }
+            A.comet(pts, 1, { col: '#ffd78c', tail: 46, w: 2.4, a: tA });
           }
         });
         g.globalAlpha = 1;
       }
-      // 4a·4b: 나라 이름, 편지, 보급선
+      // 4a·4b: 수도 칩, 편지가 걸어간 길, 소식 도착, 보급 흐름과 끊김
       if (p5 > 0.25 && p7 < 0.35) {
         const na = sm(0.25, 0.45, p5) * (1 - sm(0.1, 0.35, p7));
         const capA = proj(earthPos(LON0, LAT0, 0, morph)), capB = proj(earthPos(NAT_B.lon, NAT_B.lat, 0, morph));
-        const crest = (x: number, y: number, col: string, a: number) => { g.globalAlpha = a; g.fillStyle = col; g.strokeStyle = '#0c1016'; g.lineWidth = 2; g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 4 : 9, an = -Math.PI / 2 + (i * Math.PI) / 5; g.lineTo(x + Math.cos(an) * r, y + Math.sin(an) * r); } g.closePath(); g.fill(); g.stroke(); g.globalAlpha = 1; };
-        crest(capA[0], capA[1], NAT_A.col, na);
-        const bRevealed = sm(0.88, 1, p5) + (p6 > 0 ? 1 : 0);
-        crest(capB[0], capB[1], NAT_B.col, na * Math.min(1, bRevealed));
-        g.font = SANS(mobile ? 12 : 15, 700); g.textAlign = 'center'; g.textBaseline = 'top';
-        g.globalAlpha = na; g.fillStyle = NAT_A.col; g.fillText(NAT_A.name, capA[0], capA[1] + 14);
-        g.globalAlpha = na * Math.min(1, bRevealed); g.fillStyle = NAT_B.col; g.fillText(NAT_B.name, capB[0], capB[1] + 14); g.globalAlpha = 1;
-        g.font = SANS(fs, 500); g.fillStyle = MUTED; g.globalAlpha = na * (1 - Math.min(1, bRevealed)); g.fillText('알 수 없는 땅', capB[0], capB[1] - 4); g.globalAlpha = 1;
-        // 편지: 만난 순간 생기고, 주민을 따라 수도까지
+        const rev = Math.min(1, sm(0.88, 1, p5) + (p6 > 0 ? 1 : 0));
+        const mark = (x: number, y: number, col: string, a: number) => { if (a <= 0.01) return; g.save(); g.globalAlpha = a; g.fillStyle = col; g.beginPath(); g.arc(x, y, 4.5, 0, TAU); g.fill(); g.strokeStyle = '#0c1016'; g.lineWidth = 2; g.stroke(); g.restore(); A.pulse(x, y, time * 0.6, col, 16, a); };
+        mark(capA[0], capA[1], NAT_A.col, na); mark(capB[0], capB[1], NAT_B.col, na * rev);
+        A.chip(capA[0], capA[1] + 36, NAT_A.name, { a: na, dot: NAT_A.col, sub: '수도', size: csz });
+        A.chip(capB[0], capB[1] + 36, NAT_B.name, { a: na * rev, dot: NAT_B.col, sub: '수도', size: csz });
+        A.chip(capB[0], capB[1] + 8, '아직 모르는 땅', { a: na * (1 - rev) * 0.9, dot: '#5b6575', size: csz });
         if (mvA.g.visible && p5 > 0.52 && p6 < 0.2) {
           const hp = proj(worldOf(mvA.head, MAPS * 1.2));
           bubble(hp[0], hp[1], sm(0.52, 0.58, p5) * (1 - sm(0.9, 0.96, p5)), 'letter', s);
-          const trail: (readonly [number, number, number])[] = []; const homeU = sm(0.58, 0.9, p5);
-          for (let q = 0; q <= 12; q++) { const u = (q / 12) * homeU; trail.push(proj(earthPos(lerp(MEET.lon - 0.25, LON0 + 0.4, u), lerp(MEET.lat, LAT0 + 0.2, u), 6, 0))); }
-          dashed(trail, '#f3e6c4', 0.85, time * 20, 2);
+          const trail: (readonly [number, number, number])[] = [];
+          for (let q = 0; q <= 16; q++) { const u = (q / 16) * homeU; trail.push(proj(earthPos(lerp(MEET.lon - 0.25, LON0 + 0.4, u), lerp(MEET.lat, LAT0 + 0.2, u), 6, 0))); }
+          if (homeU > 0.01) A.comet(trail, 1, { col: '#f3e6c4', tail: 4000, w: 2.2, a: 0.9 * (1 - sm(0.95, 1, p5)) });
         }
-        // 보급선: 수도 → 부대, 세오라 쪽은 끊긴다
+        if (p5 > 0.86 && p6 < 0.3) A.callout(capA[0], capA[1], '소식 도착', { a: sm(0.86, 0.92, p5) * (1 - sm(0.1, 0.3, p6)), tone: 'ok', sub: '이웃 나라를 알게 됨', size: csz, dir: -1 });
         if (armyOn) {
-          const sa = sm(0.3, 0.5, p6);
-          const lineTo = (lon0: number, lat0: number, lon1: number, lat1: number, n = 10) => Array.from({ length: n + 1 }, (_, q) => proj(earthPos(lerp(lon0, lon1, q / n), lerp(lat0, lat1, q / n), 8, 0)));
-          dashed(lineTo(LON0, LAT0, MEET.lon - 1, MEET.lat), NAT_A.col, sa, time * 24, 2.4);
+          const sa = sm(0.25, 0.45, p6) * (1 - sm(0.05, 0.2, p7));
+          const road = (lo0: number, la0: number, lo1: number, la1: number, bend: number) => Array.from({ length: 21 }, (_, q) => { const u = q / 20; return proj(earthPos(lerp(lo0, lo1, u), lerp(la0, la1, u) + Math.sin(u * Math.PI) * bend, 10, 0)); });
+          const ra = road(LON0, LAT0, MEET.lon - 1.2, MEET.lat, 0.5), rb = road(NAT_B.lon, NAT_B.lat, MEET.lon + 1.2, MEET.lat, -0.5);
+          A.flow(ra, time, { col: NAT_A.col, a: sa, n: 5, speed: 0.4 });
           const cut = p6 > cutAt;
-          if (!cut) dashed(lineTo(NAT_B.lon, NAT_B.lat, MEET.lon + 1, MEET.lat), NAT_B.col, sa, time * 24, 2.4);
-          else { dashed(lineTo(NAT_B.lon, NAT_B.lat, lerp(NAT_B.lon, MEET.lon + 1, 0.45), lerp(NAT_B.lat, MEET.lat, 0.45), 5), NAT_B.col, sa * 0.8, 0, 2.4); dashed(lineTo(lerp(NAT_B.lon, MEET.lon + 1, 0.62), lerp(NAT_B.lat, MEET.lat, 0.62), MEET.lon + 1, MEET.lat, 4), NAT_B.col, sa * 0.35, 0, 2.4);
-            const xp = proj(earthPos(lerp(NAT_B.lon, MEET.lon + 1, 0.535), lerp(NAT_B.lat, MEET.lat, 0.535), 8, 0)), xa = sm(cutAt, cutAt + 0.06, p6), r = 8 * eback(xa);
-            g.strokeStyle = `rgba(240,96,90,${xa})`; g.lineWidth = 3; g.beginPath(); g.moveTo(xp[0] - r, xp[1] - r); g.lineTo(xp[0] + r, xp[1] + r); g.moveTo(xp[0] + r, xp[1] - r); g.lineTo(xp[0] - r, xp[1] + r); g.stroke();
-            g.font = SANS(fs, 600); g.fillStyle = `rgba(240,96,90,${xa})`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('보급 끊김', xp[0] + 14, xp[1]);
+          A.flow(rb, time, { col: NAT_B.col, a: sa, n: 5, speed: 0.4, upTo: cut ? 0.48 : 1 });
+          if (cut) {
+            const cp = rb[10], ca = sm(cutAt, cutAt + 0.06, p6) * sa;
+            A.pulse(cp[0], cp[1], time * 1.4, '#f0605a', 18, ca);
+            g.save(); g.globalAlpha = ca; g.strokeStyle = '#f0605a'; g.lineWidth = 2.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(cp[0] - 7, cp[1] - 7); g.lineTo(cp[0] + 7, cp[1] + 7); g.moveTo(cp[0] + 7, cp[1] - 7); g.lineTo(cp[0] - 7, cp[1] + 7); g.stroke(); g.restore();
+            A.callout(cp[0], cp[1], '보급로 끊김', { a: ca, tone: 'warn', size: csz, dir: 1, rise: -34 });
           }
-          // 맞붙는 자리 불꽃
-          if (p6 > 0.5) for (let q = 0; q < 5; q++) { const ph = (time * 2.2 + q * 0.37) % 1, sp2 = proj(earthPos(MEET.lon + (q - 2) * 0.05, MEET.lat + (q - 2) * 0.3, 40, 0)); g.fillStyle = `rgba(255,220,140,${(1 - ph) * 0.9})`; g.beginPath(); g.arc(sp2[0] + Math.sin(q * 9) * 8 * ph, sp2[1] - 10 * ph, 2.5 * (1 - ph) + 1, 0, TAU); g.fill(); }
+          const fa = proj(earthPos(MEET.lon - 1.0, MEET.lat + 1.0, 60, 0)), fb = proj(earthPos(MEET.lon + 1.0, MEET.lat + 1.0, 60, 0));
+          A.chip(fa[0], fa[1], '보급 유지', { a: sm(0.45, 0.6, p6) * sa, tone: 'ok', size: csz });
+          A.chip(fb[0], fb[1], '보급 없음', { a: sm(cutAt + 0.08, cutAt + 0.16, p6) * sa, tone: 'warn', sub: '진격 멈춤', size: csz });
+          if (p6 > 0.5) for (let q = 0; q < 6; q++) { const ph = (time * 2.2 + q * 0.37) % 1, sp2 = proj(earthPos(MEET.lon + (q - 2.5) * 0.04, MEET.lat + (q - 2.5) * 0.25, 40, 0)); g.fillStyle = `rgba(255,220,140,${(1 - ph) * 0.9 * sa})`; g.beginPath(); g.arc(sp2[0] + Math.sin(q * 9) * 8 * ph, sp2[1] - 10 * ph, 2.5 * (1 - ph) + 1, 0, TAU); g.fill(); }
         }
       }
-      // 5a: 뱃길
-      if (p7 > 0.4 && p8 < 0.05) {
-        const sa = sm(0.4, 0.5, p7) * (1 - sm(0, 0.05, p8));
+      // 5a: 뱃길(지나온 길 + 배 앞의 빛), 발상지 칩, 지구 돌리기 안내
+      if (p7 > 0.4 && p8 < 0.3) {
+        const sa = sm(0.4, 0.5, p7) * (1 - sm(0, 0.15, p8));
         SHIP_ROUTES.forEach((r, i) => {
           const u = sm(0.42 + i * 0.05, 0.92, p7); if (u <= 0) return;
-          const pts = Array.from({ length: 21 }, (_, q) => { const [lo, la] = along(r, (q / 20) * u); return proj(earthPos(lo, la, 8, morph)); }).filter(p => p[2] < 1);
-          dashed(pts, '#e6ebf1', sa * 0.7, time * 16, 1.6);
-          if (u >= 1) { const [lo, la] = r[r.length - 1]; const q = proj(earthPos(lo, la, 8, morph)); const pul = (time * 1.2) % 1; g.strokeStyle = `rgba(230,235,241,${sa * (1 - pul)})`; g.lineWidth = 1.5; g.beginPath(); g.arc(q[0], q[1], 3 + pul * 10, 0, TAU); g.stroke(); g.fillStyle = `rgba(230,235,241,${sa})`; g.beginPath(); g.arc(q[0], q[1], 2.6, 0, TAU); g.fill(); }
+          const pts = Array.from({ length: 25 }, (_, q) => { const f = (q / 24) * u, [lo, la] = along(r, f); return proj(earthPos(lo, la, 8 + Math.sin(f * Math.PI) * 140, morph)); }).filter(p => p[2] < 1);
+          g.save(); g.globalAlpha = sa * 0.22; g.strokeStyle = '#e6ebf1'; g.lineWidth = 1; g.beginPath(); pts.forEach(([x, y], k2) => (k2 ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); g.restore();
+          if (u < 1) A.comet(pts, 1, { col: '#e6ebf1', tail: 70, w: 1.8, a: sa });
+          if (u >= 1) { const [lo, la] = r[r.length - 1]; const q = proj(earthPos(lo, la, 8, morph)); A.pulse(q[0], q[1], time * 0.9, '#e6ebf1', 12, sa); }
         });
+        const camDir = new THREE.Vector3();
+        CRADLES.forEach(([name, lo, la], i) => {
+          const wp = earthPos(lo, la, 0, morph, new THREE.Vector3()); const nrm = wp.clone().sub(C0).normalize();
+          camDir.copy(camera.position).sub(wp).normalize(); const face2 = nrm.dot(camDir);
+          const a = sa * sm(0.3, 0.55, p7 - i * 0.02) * sm(0.15, 0.45, face2); if (a <= 0.01) return;
+          const q = proj(wp); A.chip(q[0], q[1] - 8, name, { a, dot: ['#c9504a', '#d8b14a', '#8a63c9', '#d2683a', '#3fa38f', '#b84f8a'][i], size: csz - 1 });
+        });
+        if (drag.active && !drag.down) A.chip(V.x + V.w / 2, V.y + 2, drag.used ? '드래그로 돌리기' : '드래그해서 지구를 돌려 보세요', { a: sa * (drag.used ? 0.5 : 0.95) * sm(0.9, 1, p7), dot: '#5fc4a8', size: csz });
       }
-      // 6a: 발사 궤적 → 지구 밖으로, 마지막엔 처음 주민이 하늘을 올려다본다
-      if (p8 > 0.33 && p8 < 0.6 && back === 0) {   // 연기 꼬리
-        const lift2 = sm(0.34, 0.6, p8), ry = Math.pow(lift2, 2.2) * 900;
-        for (let q = 0; q < 40; q++) {
-          const yy = ry - q * (3 + ry * 0.02); if (yy < 0) break;
-          const sp = proj(worldOf(launch, 0).set(13 + Math.sin(q * 1.7) * 0.3 * q * 0.1, yy, -13 + Math.cos(q * 2.3) * 0.3 * q * 0.1)); if (sp[2] > 1) continue;
-          const rr2 = 4 + q * 1.6; g.fillStyle = `rgba(225,228,232,${0.5 * (1 - q / 40)})`; g.beginPath(); g.arc(sp[0], sp[1], rr2, 0, TAU); g.fill();
+      // 6a: 발사대·우주 조선소
+      const la6 = sm(0.72, 0.95, p8) * (1 - sm(0, 0.15, p9));
+      if (la6 > 0) { const lp = P3(PAD.x, 5.6, PAD.z), sy2 = P3(17, 3.4, -4); A.callout(lp[0], lp[1], '발사대', { a: la6, size: csz, dir: 1 }); A.callout(sy2[0], sy2[1], '우주 조선소', { a: la6, size: csz, dir: 1, rise: 22 }); }
+      // 6b: 점화 → 발사
+      if (p9 > 0.03 && p9 < 0.5) { const lp = P3(PAD.x, 1.2, PAD.z); A.chip(lp[0], lp[1] + 46, p9 < 0.22 ? '점화' : '발사', { a: sm(0.03, 0.08, p9) * (1 - sm(0.38, 0.5, p9)), tone: 'warn', dot: '#ffb35a', size: csz }); }
+      // 6c: 궤적 — 지나온 길이 빛나고 머리에 로켓
+      if (p10 > 0.02 && !back) {
+        const pts: (readonly [number, number, number])[] = [];
+        for (let q = 0; q <= 90; q++) { const p2_ = proj(rocketSpace((q / 90) * p10, v3b)); if (p2_[2] < 1) pts.push(p2_); }
+        A.comet(pts, 1, { col: '#ffd78c', tail: 4000, w: 2.2, a: 0.95 });
+        const hd = pts[pts.length - 1]; if (hd) { const gr = g.createRadialGradient(hd[0], hd[1], 0, hd[0], hd[1], 22); gr.addColorStop(0, 'rgba(255,244,214,.95)'); gr.addColorStop(1, 'rgba(255,214,140,0)'); g.fillStyle = gr; g.fillRect(hd[0] - 22, hd[1] - 22, 44, 44); }
+      }
+      // 6d: 어두워졌다가 처음 주민에게 — 하늘에 오르는 빛
+      if (p11 > 0) {
+        const f = sm(0, 0.06, p11) * (1 - sm(0.08, 0.26, p11));
+        if (back) {
+          const h = 0.18 + 0.82 * sm(0.14, 1, p11), tw = 0.85 + 0.15 * Math.sin(time * 3);
+          const pts: [number, number][] = []; for (let q = 0; q <= 30; q++) { const u = q / 30; pts.push([V.x + V.w * lerp(0.9, 0.7, u) + Math.sin(u * 3) * 8, V.y + V.h * lerp(0.5, 0.02, Math.pow(u, 0.8))]); }
+          A.comet(pts, h, { col: '#ffd9a0', tail: 170, w: 2.6, a: tw * sm(0.14, 0.3, p11) });
+          const hp = pts[Math.round(h * (pts.length - 1))]; const gr = g.createRadialGradient(hp[0], hp[1], 0, hp[0], hp[1], 26); gr.addColorStop(0, `rgba(255,240,210,${0.9 * tw * sm(0.14, 0.3, p11)})`); gr.addColorStop(1, 'rgba(255,214,140,0)'); g.fillStyle = gr; g.fillRect(hp[0] - 26, hp[1] - 26, 52, 52);
         }
-      }
-      if (p8 > 0.34 && back === 0) {
-        const lp = proj(worldOf(rocket, 0)), out = sm(0.52, 0.8, p8);
-        g.save(); g.shadowColor = '#ffd78c'; g.shadowBlur = 16; g.fillStyle = `rgba(255,236,190,${0.9})`; g.beginPath(); g.arc(lp[0], lp[1], out > 0 ? 3.2 : 0, 0, TAU); g.fill(); g.restore();
-        if (out > 0) {
-          const pts: (readonly [number, number, number])[] = [];
-          for (let q = 0; q <= 30; q++) { const u = q / 30 * out; const r = ER + 300 + u * u * ER * 1.6, a = u * 1.2; pts.push(proj(v3.set(Math.sin(a) * r * 0.55, -ER + Math.cos(a) * r, -Math.sin(a) * r * 0.2))); }
-          g.save(); g.strokeStyle = 'rgba(255,215,140,.9)'; g.lineWidth = 2; g.shadowColor = '#ffd78c'; g.shadowBlur = 10; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
-          const [ex, ey] = pts[pts.length - 1]; g.fillStyle = '#fff3d6'; g.beginPath(); g.arc(ex, ey, 3.5, 0, TAU); g.fill(); g.restore();
-        }
-      }
-      if (p8 > 0.76) {   // 돌아오는 순간 빛
-        const f = sm(0.76, 0.8, p8) * (1 - sm(0.8, 0.9, p8));
-        g.fillStyle = `rgba(12,16,22,${f})`; g.fillRect(0, 0, W, Hh);
-      }
-      if (back > 0) {   // 하늘의 한 줄기
-        const t = sm(0.86, 1, p8);
-        const x0 = V.x + V.w * 0.72, y0 = V.y + V.h * 0.05;
-        g.save(); g.strokeStyle = `rgba(255,226,170,${0.8 * t})`; g.lineWidth = 2; g.shadowColor = '#ffd78c'; g.shadowBlur = 12;
-        g.beginPath(); g.moveTo(x0 - 60 * t, y0 + 120 * t); g.lineTo(x0, y0); g.stroke(); g.fillStyle = '#fff3d6'; g.beginPath(); g.arc(x0, y0, 2.6, 0, TAU); g.fill(); g.restore();
+        if (f > 0) { g.fillStyle = `rgba(6,8,12,${f})`; g.fillRect(0, 0, W, Hh); }
       }
     };
     built = true;

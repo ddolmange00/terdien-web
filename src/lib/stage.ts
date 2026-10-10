@@ -19,6 +19,8 @@ export async function mountStage(section: HTMLElement, mod: SceneModule, chapter
   const chs = [...section.querySelectorAll<HTMLElement>('[data-ch]')];
   const rails = [...section.querySelectorAll<HTMLButtonElement>('[data-rail]')];
   const hint = section.querySelector<HTMLElement>('[data-hint]');
+  const notes = [...section.querySelectorAll<HTMLElement>('[data-note]')];
+  const sumEl = section.querySelector<HTMLElement>('[data-summary]');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const scene = mod.createScene(canvas);
   const N = durations.length;
@@ -38,7 +40,9 @@ export async function mountStage(section: HTMLElement, mod: SceneModule, chapter
     chapters.forEach((ch, n) => {
       const endBeat = n + 1 < chapters.length ? chapters[n + 1].first - 1 : N - 1;
       const img = new Image(); img.src = shot(endBeat); img.alt = '';
-      const fig = document.createElement('figure'); fig.append(img, Object.assign(document.createElement('figcaption'), { textContent: chs[n]?.querySelector('h2')?.textContent ?? chs[n]?.querySelector('.eyebrow')?.textContent ?? '' }));
+      const cap = chs[n]?.querySelector('h2')?.textContent ?? chs[n]?.querySelector('.eyebrow')?.textContent ?? '';
+      const note = notes.find(el => Number(el.dataset.note) === endBeat)?.textContent ?? '';
+      const fig = document.createElement('figure'); fig.append(img, Object.assign(document.createElement('figcaption'), { textContent: note ? `${cap} — ${note}` : cap }));
       holder.append(fig);
     });
     section.classList.add('still');   // 캡처가 끝난 뒤 무대를 숨긴다(숨긴 캔버스는 크기 0)
@@ -54,7 +58,9 @@ export async function mountStage(section: HTMLElement, mod: SceneModule, chapter
   function ui(p: number) {
     const b = Math.round(p * 1000) / 1000;
     const c = chapterOf(Math.floor(b + 0.5));
-    chs.forEach((el, n) => el.classList.toggle('on', n === c));
+    const nb = Math.floor(b + 0.5), last = !!sumEl && nb >= N - 1;   // 마지막 비트: 장 문구 대신 한 줄 요약
+    chs.forEach((el, n) => el.classList.toggle('on', n === c && !last));
+    sumEl?.classList.toggle('on', last); notes.forEach(el => el.classList.toggle('on', Number(el.dataset.note) === nb));
     rails.forEach((el, n) => {
       const first = chapters[n].first, end = n + 1 < chapters.length ? chapters[n + 1].first : N;
       el.style.setProperty('--fill', String(Math.max(0, Math.min(1, (p - first + 1) / (end - first)))));
