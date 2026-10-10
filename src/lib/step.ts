@@ -10,6 +10,10 @@ export interface StepOptions {
   durations: number[];           // durations[b] = 비트 b-1 → b 전환 길이(초), durations[0] = 0
   onPos: (pos: number) => void;  // 연속 위치(비트 b + 진행 k)
   onBeat?: (beat: number) => void;
+  /** 터치 몸짓 안에서 바로 불린다(iOS 저전력 모드는 몸짓 밖 영상 재생을 막는다) */
+  onGesture?: (dir: 1 | -1) => void;
+  /** 진단 패널용 */
+  debug?: (k: string, v: unknown) => void;
 }
 
 export interface StepController {
@@ -86,6 +90,7 @@ export function createStep(o: StepOptions): StepController {
     const was = active, fromAbove = prevTop > 1;
     prevTop = r.top;
     active = r.top <= 1 && r.bottom >= vh() - 1;
+    o.debug?.('scroll', `top=${Math.round(r.top)} vh=${vh()} active=${active} cur=${cur}`);
     if (coarse) {
       o.stage.style.touchAction = active ? 'none' : '';      // 장면 안에서만 브라우저 스크롤을 끈다(밖에서 무대를 잡고 내려오는 건 그대로)
       if (performance.now() < leaving) return;
@@ -128,7 +133,7 @@ export function createStep(o: StepOptions): StepController {
   }, { passive: false });
 
   let ty = 0, tActive = false;
-  addEventListener('touchstart', e => { ty = e.touches[0].clientY; tActive = active; }, { passive: true });
+  addEventListener('touchstart', e => { ty = e.touches[0].clientY; tActive = active; o.debug?.('touch', `start active=${active}`); }, { passive: true });
   addEventListener('touchmove', e => {
     if (!tActive || !active) return;
     if (e.cancelable) e.preventDefault();                    // 무대 위 스크롤은 전부 직접 처리
@@ -136,6 +141,7 @@ export function createStep(o: StepOptions): StepController {
   addEventListener('touchend', e => {
     if (!tActive || !active) return;
     const dy = ty - e.changedTouches[0].clientY;
+    o.debug?.('touch', `end dy=${Math.round(dy)} cur=${cur}`);
     if (Math.abs(dy) < SWIPE_STEP) return;
     const dir = Math.sign(dy) as 1 | -1;
     if (releasing(dir)) {                                   // 끝에서 바깥 방향 → 장면 밖으로 한 화면 가까이
@@ -145,6 +151,7 @@ export function createStep(o: StepOptions): StepController {
       return;
     }
     step(dir);
+    o.onGesture?.(dir);
   });
 
   addEventListener('keydown', e => {

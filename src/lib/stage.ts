@@ -115,12 +115,31 @@ export async function mountStage(section: HTMLElement, mod: SceneModule, chapter
   requestAnimationFrame(frame);
 }
 
+// ---------- 진단 패널(?debug) — 실기기에서 화면 캡처 한 장으로 상태를 보려고 ----------
+export function debugPanel() {
+  if (!params().has('debug')) return undefined;
+  const el = document.createElement('pre');
+  el.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;z-index:99;margin:0;padding:8px 10px;max-height:46vh;overflow:hidden;background:rgba(0,0,0,.82);color:#9fe;font:10px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;border-radius:8px;pointer-events:none';
+  document.body.append(el);
+  const kv = new Map<string, string>(), log: string[] = [];
+  const set = (k: string, v: unknown) => { kv.set(k, String(v)); };
+  const push = (m: string) => { log.unshift(`${(performance.now() / 1000).toFixed(1)} ${m}`); log.length = Math.min(log.length, 8); };
+  addEventListener('error', e => push(`ERR ${e.message}`));
+  addEventListener('unhandledrejection', e => push(`REJ ${String((e as PromiseRejectionEvent).reason).slice(0, 120)}`));
+  set('ua', navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 110));
+  set('env', `coarse=${matchMedia('(pointer: coarse)').matches} w=${innerWidth} h=${innerHeight} dpr=${devicePixelRatio} reduce=${reduceMotion()} video=${videoMode()}`);
+  const NL = String.fromCharCode(10);
+  setInterval(() => { el.textContent = [...kv].map(([k, v]) => `${k}: ${v}`).join(NL) + NL + log.join(NL); }, 250);
+  return { set, push };
+}
+
 // ---------- 휴대폰: 미리 렌더한 영상 ----------
 // 영상 시간 T(b) = 전환 길이 누적합. 앞으로 넘길 때는 그 구간을 재생(브라우저가 직접 디코딩해 부드럽다), 되감기·장 이동은 해당 시각으로 바로 이동.
 export function mountVideo(section: HTMLElement, name: string, chapters: Chapter[], durations: number[], fallback: (why: unknown) => void = () => {}) {
   const stage = section.querySelector<HTMLElement>('[data-stage]')!;
   const N = durations.length, T = durations.map((_, b) => durations.slice(1, b + 1).reduce((a, x) => a + x, 0));
   const base = `/scenes/video/${name}`;
+  const dbg = debugPanel();
   section.classList.add('video');
   if (reduceMotion()) { stillsList(section, chapters, N, (_, n) => `${base}-c${n}.jpg`); return; }
 
@@ -129,12 +148,16 @@ export function mountVideo(section: HTMLElement, name: string, chapters: Chapter
   video.setAttribute('muted', ''); video.setAttribute('playsinline', ''); video.setAttribute('aria-hidden', 'true');
   video.src = `${base}.mp4`;
   stage.querySelector('canvas')!.replaceWith(video);
+  // 위·아래 가장자리를 배경색 그라데이션으로 덮는다(영상 마스크는 iOS에서 프레임 갱신을 막을 수 있어 쓰지 않는다)
+  const fadeT = document.createElement('div'), fadeB = document.createElement('div');
+  fadeT.className = 'vfade vfade-t'; fadeB.className = 'vfade vfade-b'; video.after(fadeT, fadeB);
   // 영상의 시각화 띠(위 13~55%) 가운데를 무대의 같은 자리에 맞춘다 — 폭 맞춤, 남는 아래는 영상에 구워 둔 배경 그라데이션이 이어진다
-  const place = () => { const w = stage.clientWidth, h = stage.clientHeight, vh = (VIDEO_H * w) / VIDEO_W; video.style.top = `${Math.round(0.34 * h - 0.34 * vh)}px`; video.style.height = `${Math.round(vh)}px`; };
+  const place = () => { const w = stage.clientWidth, h = stage.clientHeight, vh = (VIDEO_H * w) / VIDEO_W; const top = Math.round(0.34 * h - 0.34 * vh); video.style.top = `${top}px`; video.style.height = `${Math.round(vh)}px`; fadeT.style.top = `${top}px`; fadeB.style.top = `${Math.round(top + vh * 0.72)}px`; fadeB.style.height = `${Math.round(h - top - vh * 0.72 + 2)}px`; };
   place(); addEventListener('resize', place);
   const ready = () => stage.classList.remove('loading');
   video.addEventListener('loadeddata', ready, { once: true });
-  video.addEventListener('error', () => fallback('영상 없음'), { once: true });
+  video.addEventListener('error', () => { dbg?.push(`video error ${video.error?.code} ${video.error?.message ?? ''}`); fallback('영상 없음'); }, { once: true });
+  if (dbg) for (const ev of ['loadedmetadata', 'loadeddata', 'canplay', 'playing', 'pause', 'waiting', 'stalled', 'seeked']) video.addEventListener(ev, () => dbg.push(`v:${ev} t=${video.currentTime.toFixed(2)}`));
   setTimeout(ready, 2500);   // 포스터라도 보이게
 
   // 저전력 모드 등에서 재생이 막히지 않게 첫 터치 때 한 번 재생 권한을 얻는다
@@ -152,7 +175,7 @@ export function mountVideo(section: HTMLElement, name: string, chapters: Chapter
     const settled = Math.abs(p - Math.round(p)) < 1e-6;
     if (d > 0 && !settled) {                                   // 앞으로 전환 중 → 재생
       fwd = true;
-      if (video.paused) { seek(t); video.play().catch(() => {}); }
+      if (video.paused) { seek(t); video.play().catch(e => dbg?.push(`play() 거부: ${e?.name}`)); }
       else if (Math.abs(video.currentTime - t) > 0.35) seek(t);  // 크게 어긋날 때만 보정
     } else {
       fwd = false;
@@ -162,9 +185,12 @@ export function mountVideo(section: HTMLElement, name: string, chapters: Chapter
   };
 
   const { ui, rails } = makeUI(section, chapters, N);
-  const step = createStep({ section, stage, durations, onPos: p => { ui(p); sync(p); } });
+  // 터치 몸짓 안에서 바로 재생을 건다(저전력 모드에서도 허용되게). 이후 프레임 동기화가 위치를 맞춘다.
+  const onGesture = (dir: 1 | -1) => { if (dir > 0 && video.paused) video.play().then(() => { if (!fwd) video.pause(); }).catch(e => dbg?.push(`gesture play() 거부: ${e?.name}`)); };
+  const step = createStep({ section, stage, durations, onPos: p => { ui(p); sync(p); }, onGesture, debug: dbg ? (k, v) => dbg.set(k, v) : undefined });
   rails.forEach((el, n) => el.addEventListener('click', () => step.goTo(chapters[n].first)));
   section.querySelector('[data-skip]')?.addEventListener('click', () => step.skip());
+  if (dbg) setInterval(() => dbg.set('video', `rs=${video.readyState} ns=${video.networkState} paused=${video.paused} t=${video.currentTime.toFixed(2)} buf=${video.buffered.length ? video.buffered.end(video.buffered.length - 1).toFixed(1) : 0} beat=${step.beat}`), 250);
   // 화면 밖이면 내려 둔다
   new IntersectionObserver(es => { if (!es[0].isIntersecting && !video.paused) video.pause(); }).observe(section);
   ui(0);
