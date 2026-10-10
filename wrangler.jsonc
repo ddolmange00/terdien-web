@@ -1,14 +1,17 @@
 // terdien.com 배포 설정 — 대시보드에서 정적 파일로 올려 둔 Worker(orange-mountain-6766)를 그대로 이어 쓴다.
-// 정적 자산만(서버 코드 없음). 주소는 끝 / 없이(astro trailingSlash 'never'), 없는 주소는 404.html.
+// 정적 자산 + 영상 경로만 Range 처리 Worker(worker/index.js). 주소는 끝 / 없이(astro trailingSlash 'never'), 없는 주소는 404.html.
 // 배포: npm run build && npx wrangler@4.149.0 deploy   (대표님 승인 후에만 — AGENTS.md)
 {
   "name": "orange-mountain-6766",
+  "main": "worker/index.js",
   "compatibility_date": "2026-10-09",
   "workers_dev": true,
   "preview_urls": false,
   "routes": [{ "pattern": "terdien.com", "custom_domain": true }],
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/scenes/video/*"],
     "html_handling": "drop-trailing-slash",
     "not_found_handling": "404-page"
   }
