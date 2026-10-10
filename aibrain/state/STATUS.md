@@ -9,6 +9,8 @@
 - **OptiFrame**: 골격·응력·변위·재료는 실제 설계(EVdesign sqlite 읽기 전용 사본, revision 1→2) 저장값. 외장은 형상 생성기 단면을 지나는 로프트로 다시 짬(창·바퀴 아치·등). 흐름선·표면 압력·위상최적화 부품은 원리 연출.
 - **바뀐 결정**: 문명은 게임 녹화 대신 게임 코드의 복셀 모델을 추출(`tools/civ-export`)해 Three.js로 연출(대표님 2026-10-10). CV-6 발사는 게임 발사대 모델로 만든 연출(게임 내 우주 비행은 미구현).
 - **휴대폰**(2026-10-11): 스크롤을 가로채지 않는다(애플 제품 페이지 방식). 기본 = 장면을 실시간으로 그리고 위치만 스크롤에서 읽음(`lib/stage.ts` mountScroll, 3D도 2배 해상도) — 녹화 프레임은 흐리다는 대표님 지적으로 전환. 그림판 끊김·느림(중앙값 50ms/프레임 초과)이면 미리 그린 프레임(mountSequence, `public/scenes/seq`, `scripts/capture-mobile-seq.mjs` — 장면을 고치면 다시 구울 것). 한 화면 스크롤 = 비트 하나(72% 전환·28% 머묾). 아이폰 '정지 사진만' 원인 = '동작 줄이기' 처리(휴대폰은 설정 무관). 진단: `?debug`, 프레임 강제: `?seq`.
-- **가동**: terdien.com 배포(2026-10-10 대표님 승인) — Cloudflare Worker `orange-mountain-6766` 정적 자산, 설정 `wrangler.jsonc`, 버전 f7511873. 이전 한 장짜리 페이지 = 버전 e2ceea70(되돌리기: `npx wrangler@4.149.0 rollback e2ceea70-59fa-4e58-bb94-6c7a65921bf6`).
-- **다음**: 실기기 휴대폰 확인 → 영상 대체 여부 결정, 미검증 AC(LCP·스크롤바 점프), 트레이딩 장면 점선(차트 기준선 6곳) 정리 여부.
+- **가동**: terdien.com 배포(2026-10-10 대표님 승인) — Cloudflare Worker `orange-mountain-6766` 정적 자산, 설정 `wrangler.jsonc`, 버전 e2cc8e42. 이전 한 장짜리 페이지 = 버전 e2ceea70(되돌리기: `npx wrangler@4.149.0 rollback e2ceea70-59fa-4e58-bb94-6c7a65921bf6`).
+- **다음**: 실제 서비스 화면 연결(프로젝트별 '실제 화면'·바로 가기 — 자료 들어올 때), 실기기 무거운 장면 발열 확인.
+- **실측(2026-10-11, 실제 주소, 3회 중앙값)**: LCP 휴대폰(4G 근사 9Mbps/150ms·CPU 4배 느림) 1.1~1.9s, PC 0.7~1.0s. 측정 PC는 미국 LA 경유.
+- **관리 명령**: `npm run capture`(빌드·내부 서버·휴대폰 대체 프레임 굽기, ONLY=장면), `npm run capture:posters`, `npm run check`(대체 프레임 지문), `npm run deploy`(빌드 → 지문 검사 → 배포, 대표님 승인 후).
 - **결정 대기**: `PLAN.md` §9 — OWN-1 완성 정의, OWN-2 수상 문구.
