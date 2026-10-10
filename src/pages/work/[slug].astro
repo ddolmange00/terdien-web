@@ -35,6 +35,8 @@ const meta = p.scene ? SCENE_META[p.scene] : undefined;
       <ul class="stack">{p.stack.map(s => <li>{s}</li>)}</ul>
     </section>
 
+    {p.credits?.length ? <section class="credits wrap" aria-label="자산 출처">{p.credits.map(c => <p>{c}</p>)}</section> : null}
+
     <a class="next" href={`/work/${next.slug}`}>
       <div class="wrap">
         <p class="cat">다음 프로젝트</p>
@@ -58,6 +60,8 @@ const meta = p.scene ? SCENE_META[p.scene] : undefined;
   .how span { color: var(--fg); margin-right: 12px; font-weight: 600; }
   .stack { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
   .stack li { font-size: 13px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; }
+  .credits { padding-bottom: clamp(48px, 6vw, 80px); display: grid; gap: 8px; max-width: 60em; }
+  .credits p { font-size: 12px; line-height: 1.6; color: var(--muted); }
   .next { display: block; border-top: 1px solid var(--line); padding-block: clamp(56px, 8vw, 104px); transition: background 0.5s; }
   .next:hover { background: color-mix(in srgb, var(--pc) 8%, transparent); }
   .next h2 { font-size: clamp(28px, 4.4vw, 60px); margin-top: 10px; }

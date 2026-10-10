@@ -15,6 +15,7 @@ export interface Project {
   facts: string[];
   role: string;
   stack: string[];
+  credits?: string[];   // 자산 출처 표기(라이선스가 요구하는 문구는 원문 그대로)
 }
 
 export const CATEGORIES: { id: Project['category'] | 'all'; label: string }[] = [
