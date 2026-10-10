@@ -19,7 +19,7 @@ const meta = p.scene ? SCENE_META[p.scene] : undefined;
   <main style={`--pc:${p.accent}`}>
     <header class="intro wrap">
       <p class="cat">{p.status} · {p.year}</p>
-      <h1>{p.title}</h1>
+      <h1 style={`view-transition-name: t-${p.slug}`}>{p.title}</h1>
       <p class="one">{p.oneLiner}</p>
     </header>
 
@@ -64,7 +64,7 @@ const meta = p.scene ? SCENE_META[p.scene] : undefined;
                 <div class="mthumb"><Poster p={pj} /></div>
                 <div class="mtext">
                   <p class="mdir">{dir as string}</p>
-                  <h2>{pj.title}</h2>
+                  <h2 style={`view-transition-name: t-${pj.slug}`}>{pj.title}</h2>
                   <p class="mcat">{catLabel[pj.category]} · {pj.status}</p>
                 </div>
               </a>

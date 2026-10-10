@@ -27,6 +27,7 @@ const endOf = (n: number) => (n + 1 < chapters.length ? chapters[n + 1].first : 
           <p class="sum-text">{summary.text}</p>
           <ul class="sum-list">{summary.features.map(t => <li>{t}</li>)}</ul>
           <p class="sum-more">그 밖에 여러 기능</p>
+          <a class="sum-cta" href={`mailto:hello@terdien.com?subject=${encodeURIComponent(`[TERDIEN] ${title} 문의`)}`}>이런 걸 만들고 싶다면 <b>문의하기 →</b></a>
         </article>
       )}
     </div>
@@ -61,6 +62,11 @@ const endOf = (n: number) => (n + 1 < chapters.length ? chapters[n + 1].first : 
   .sum.on .sum-list li { opacity: 1; transform: none; }
   .sum.on .sum-list li:nth-child(1) { transition-delay: 0.25s; } .sum.on .sum-list li:nth-child(2) { transition-delay: 0.35s; } .sum.on .sum-list li:nth-child(3) { transition-delay: 0.45s; } .sum.on .sum-list li:nth-child(4) { transition-delay: 0.55s; } .sum.on .sum-list li:nth-child(5) { transition-delay: 0.65s; }
   .sum-more { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+  /* 문의: 요약이 보일 때만 누를 수 있다(.copy 는 pointer-events:none) */
+  .sum-cta { display: inline-flex; align-items: center; gap: 8px; margin-top: 18px; padding: 10px 16px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 999px; font-size: 13px; color: var(--muted); background: color-mix(in srgb, var(--bg) 70%, transparent); opacity: 0; transform: translateY(6px); transition: opacity 0.6s var(--ease-out) 0.7s, transform 0.8s var(--ease-out) 0.7s, border-color 0.3s, color 0.3s; }
+  .sum-cta b { color: var(--fg); font-weight: 600; }
+  .sum.on .sum-cta { opacity: 1; transform: none; pointer-events: auto; }
+  .sum-cta:hover { border-color: var(--accent); color: var(--fg); }
   .notes { position: relative; margin-top: 18px; min-height: 5.4em; }
   .note { position: absolute; inset: 0 0 auto 0; margin: 0; font-size: 15px; line-height: 1.7; color: var(--muted); opacity: 0; transform: translateY(6px); transition: opacity 0.6s var(--ease-out), transform 0.8s var(--ease-out); }
   .note.on { opacity: 1; transform: none; }
@@ -103,6 +109,7 @@ const endOf = (n: number) => (n + 1 < chapters.length ? chapters[n + 1].first : 
     .sum-list { margin-top: 12px; }
     .sum-list li { font-size: 12.5px; padding: 6px 0 6px 16px; }
     .sum-more { margin-top: 6px; font-size: 11px; }
+    .sum-cta { margin-top: 12px; padding: 8px 14px; font-size: 12px; }
     .note { font-size: 13px; line-height: 1.6; }
     .rail { top: calc(64px + env(safe-area-inset-top, 0px)); bottom: auto; }
     .rail button { font-size: 11px; }

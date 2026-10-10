@@ -47,3 +47,10 @@ p { margin: 0; word-break: keep-all; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* 페이지 전환 — 같은 사이트 안 이동에서 브라우저가 지원하면 화면이 부드럽게 이어진다(지원 안 하면 평소처럼 넘어감).
+   작업 제목은 같은 이름(t-<slug>)으로 홈 카드 → 프로젝트 제목, '다른 작업' 카드 → 다음 페이지 제목으로 옮겨 간다. */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.45s; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+::view-transition-group(*) { animation-duration: 0.55s; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }

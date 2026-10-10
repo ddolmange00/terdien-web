@@ -37,7 +37,7 @@ const catLabel = Object.fromEntries(CATEGORIES.map(c => [c.id, c.label]));
               <Poster p={p} big />
               <div class="meta">
                 <p class="cat">{catLabel[p.category]} · {p.status}</p>
-                <h3>{p.title}</h3>
+                <h3 style={`view-transition-name: t-${p.slug}`}>{p.title}</h3>
                 <p class="one">{p.oneLiner}</p>
                 {p.badges.length > 0 && <ul class="badges">{p.badges.map(b => <li>{b}</li>)}</ul>}
                 <span class="more">{p.scene ? '시연 보기' : '자세히 보기'} →</span>
@@ -53,7 +53,7 @@ const catLabel = Object.fromEntries(CATEGORIES.map(c => [c.id, c.label]));
             <a class="card" href={`/work/${p.slug}`} data-go={p.slug}>
               <Poster p={p} />
               <p class="cat">{catLabel[p.category]} · {p.status}</p>
-              <h3>{p.title}</h3>
+              <h3 style={`view-transition-name: t-${p.slug}`}>{p.title}</h3>
               <p class="one">{p.oneLiner}</p>
             </a>
           </li>

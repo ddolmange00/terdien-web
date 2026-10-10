@@ -17,7 +17,9 @@ interface Meta { chapters: Chapter[]; durations: number[] }
 
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const params = () => new URLSearchParams(location.search);
-export const phoneMode = () => !params().has('capture') && !params().has('webgl') && matchMedia('(pointer: coarse)').matches && innerWidth < 820;
+// 터치 기기(굵은 포인터)는 크기와 상관없이 스크롤을 가로채지 않는 방식 — 아이패드도 아이폰과 같은 이유로(손가락 입력 가로채기는 iOS와 싸운다)
+export const phoneMode = () => !params().has('capture') && !params().has('webgl') && matchMedia('(pointer: coarse)').matches;
+const NARROW = 820;
 
 /** 페이지 진입점: 휴대폰이면 실시간 장면 + 브라우저 스크롤(안 되면 미리 그린 프레임), 아니면 스텝 컨트롤러 */
 export function mountScene(section: HTMLElement, meta: Meta, load: (() => Promise<SceneModule>) | undefined, fallback: (why: unknown) => void) {
@@ -173,7 +175,7 @@ export async function mountScroll(section: HTMLElement, mod: SceneModule, chapte
   const stage = section.querySelector<HTMLElement>('[data-stage]')!;
   const canvas = section.querySelector<HTMLCanvasElement>('canvas')!;
   const N = durations.length, dbg = debugPanel();
-  section.classList.add('phone', 'live');
+  section.classList.add('live');
   stripDragNotes(section);
   (window as unknown as { __capDPR: number }).__capDPR = 2;   // 3D 장면도 휴대폰에서 2배로(글자·선 선명도)
   const bg = getComputedStyle(document.body).backgroundColor || '#0c1016';
@@ -184,6 +186,11 @@ export async function mountScroll(section: HTMLElement, mod: SceneModule, chapte
   for (const f of [fadeB, fadeT]) { f.style.cssText = 'position:absolute;left:0;right:0;pointer-events:none;z-index:1'; box.after(f); }
   let L = phoneLayout(stage, section);
   const layout = () => {
+    // 넓은 터치 화면(아이패드 등)은 PC 배치 그대로 — 캔버스가 무대 전체, 문구는 왼쪽. 좁은 화면만 레일 → 띠 → 문구 배치
+    const narrow = (stage.clientWidth || innerWidth) < NARROW;
+    section.classList.toggle('phone', narrow);
+    fadeT.hidden = fadeB.hidden = !narrow;
+    if (!narrow) { section.style.removeProperty('--copy-top'); Object.assign(box.style, { left: '0px', top: '0px', width: '100%', height: '100%' }); return; }
     L = phoneLayout(stage, section);
     // 실시간은 폭을 화면 전체로(장면이 상자 크기에 맞춰 다시 배치한다) — 높이만 띠 배치를 따른다. 양옆 검은 띠 없음
     Object.assign(box.style, { left: '0px', top: `${L.top}px`, width: `${stage.clientWidth || innerWidth}px`, height: `${FH * L.s}px` });

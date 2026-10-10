@@ -256,7 +256,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneAPI {
   function drawSeries(al: number, reveal = 1) {
     if (al < 0.01) return;
     const zy = chY(0);
-    ctx.strokeStyle = col(6, al); ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.moveTo(CH.x, zy); ctx.lineTo(CH.x + CH.w, zy); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = col(6, 0.55 * al); ctx.beginPath(); ctx.moveTo(CH.x, zy); ctx.lineTo(CH.x + CH.w, zy); ctx.stroke();
     text('0%', CH.x + CH.w + 6, zy, SANS(11), col(10, al), 'left', 'middle');
     text('등락률', CH.x, CH.y - 12, SANS(11, 600), col(10, al));
     for (let m = 0; m < 3; m++) {
@@ -299,7 +299,10 @@ export function createScene(canvas: HTMLCanvasElement): SceneAPI {
     const steps = 80;
     const trace = () => { ctx.beginPath(); for (let s = 0; s <= steps * u; s++) { const [x, y] = pathPt(pts, s / steps); s ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } };
     if (glow) { ctx.strokeStyle = col(color, 0.12 * al); ctx.lineWidth = 12; ctx.lineCap = 'round'; trace(); ctx.stroke(); }
-    ctx.strokeStyle = col(color, 0.9 * al); ctx.lineWidth = 2; ctx.setLineDash([6, 5]); trace(); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
+    { // 앞으로의 시나리오: 점선 대신 끝으로 갈수록 옅어지는 선(아직 오지 않은 구간)
+      const [ax, ay] = pathPt(pts, 0), [bx, by2] = pathPt(pts, 1), lg = ctx.createLinearGradient(ax, ay, bx, by2);
+      lg.addColorStop(0, col(color, 0.95 * al)); lg.addColorStop(1, col(color, 0.3 * al));
+      ctx.strokeStyle = lg; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; trace(); ctx.stroke(); ctx.lineWidth = 1; }
   }
 
   // 가격 차트 전체(TR-3 ~ TR-4): 진행 상태를 묶어서 받는다
@@ -315,7 +318,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneAPI {
     drawCandles(0, histEnd, al);
     // 저항선
     const ry = Math.round(cy(RES)) + 0.5;
-    ctx.setLineDash([4, 4]); ctx.strokeStyle = col(7, 0.4 * al); ctx.beginPath(); ctx.moveTo(PC.x, ry); ctx.lineTo(cx(NOW - 1), ry); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = col(7, 0.34 * al); ctx.beginPath(); ctx.moveTo(PC.x, ry); ctx.lineTo(cx(NOW - 1), ry); ctx.stroke();
     if (st.hist > 0.6) text('저항선', PC.x + 4, ry - 7, SANS(11), col(7, 0.6 * al));
     // 지금 선
     const nx = cx(NOW - 0.5), na = al * sm(0.7, 1, st.hist) * (1 - 0.6 * st.done);
@@ -357,7 +360,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneAPI {
       const x0 = nx, x1 = PC.x + PC.w;
       [[E1, 3, '1차 매수'], [E2, 3, '2차 매수'], [STOP, 5, '손절가'], [TARGET, 4, '목표가']].forEach(([v, c, lab], n) => {
         const y = Math.round(cy(v as number)) + 0.5;
-        ctx.setLineDash([3, 5]); ctx.strokeStyle = col(c as number, 0.5 * la); ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); ctx.setLineDash([]);
+        ctx.strokeStyle = col(c as number, 0.42 * la); ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
         text(lab as string, x1 - 4, y + (n === 0 ? -7 : n === 1 ? 9 : -7), SANS(10, 600), col(c as number, la), 'right', 'middle');
       });
     }
@@ -543,7 +546,9 @@ export function createScene(canvas: HTMLCanvasElement): SceneAPI {
       }
       ctx.lineWidth = 1;
       ctx.strokeStyle = col(6, bandA); ctx.beginPath(); ctx.moveTo(V.x, by + 0.5); ctx.lineTo(V.x + V.w, by + 0.5); ctx.stroke();
-      ctx.setLineDash([6, 5]); ctx.strokeStyle = col(3, 0.75 * bandA * sm(0.35, 0.5, a5)); ctx.beginPath(); ctx.moveTo(V.x, thY); ctx.lineTo(V.x + V.w, thY); ctx.stroke(); ctx.setLineDash([]);
+      { const ta = bandA * sm(0.35, 0.5, a5); // 기준선: 은은한 빛 띠 + 가는 실선
+        ctx.strokeStyle = col(3, 0.12 * ta); ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(V.x, thY); ctx.lineTo(V.x + V.w, thY); ctx.stroke();
+        ctx.strokeStyle = col(3, 0.7 * ta); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(V.x, thY); ctx.lineTo(V.x + V.w, thY); ctx.stroke(); }
       { const la = bandA * sm(0.35, 0.5, a5), f = SANS(mobile ? 11 : 12, 700); ctx.font = f; const tw = ctx.measureText('검색식 기준선').width;
         ctx.globalAlpha = la; rrect(V.x + V.w - tw - 16, thY - 11, tw + 16, 22, 11); ctx.fillStyle = `rgb(${BG.join(',')})`; ctx.fill(); ctx.strokeStyle = col(3, 0.8); ctx.stroke(); ctx.globalAlpha = 1;
         text('검색식 기준선', V.x + V.w - 8, thY, f, col(3, la), 'right', 'middle'); }
@@ -571,7 +576,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneAPI {
         const x = ix - n * VOTE_GAP, r = mobile ? 12 : 16;
         ctx.fillStyle = col(engines[n], 0.95); ctx.beginPath(); ctx.arc(x, iy, r, 0, TAU); ctx.fill();
         text(s, x, iy, SANS(mobile ? 8 : 10, 800), 'rgba(16,20,26,1)', 'center', 'middle');
-        ctx.strokeStyle = col(engines[n], 0.35); ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(x, iy + r); ctx.lineTo(x, ry - 4); ctx.stroke(); ctx.setLineDash([]);
+        { const vg = ctx.createLinearGradient(0, iy + r, 0, ry - 4); vg.addColorStop(0, col(engines[n], 0.45)); vg.addColorStop(1, col(engines[n], 0)); ctx.strokeStyle = vg; ctx.beginPath(); ctx.moveTo(x, iy + r); ctx.lineTo(x, ry - 4); ctx.stroke(); }
       });
       text(a6 < 0.68 ? '전문 엔진 투표 — 엔진이 지나갈 때마다 한 칸씩' : '점수 높은 순으로 정렬', V.x, ry + 22, SANS(12, 600), col(10, voteA * sm(0.05, 0.2, a6)));
     }

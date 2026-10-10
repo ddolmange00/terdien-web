@@ -299,7 +299,7 @@ export function createScene(canvas: HTMLCanvasElement) {
   function resize() {
     const r = canvas.getBoundingClientRect();
     W = Math.max(1, r.width); Hh = Math.max(1, r.height); mobile = W < 820;
-    DPR = Math.min(mobile ? ((globalThis as { __capDPR?: number }).__capDPR ?? 1.5) : 2, devicePixelRatio || 1);   // 휴대폰 영상 캡처 때만 2배
+    DPR = Math.min((globalThis as { __capDPR?: number }).__capDPR ?? (mobile ? 1.5 : 2), devicePixelRatio || 1);   // 터치 기기·프레임 캡처는 lib/stage.ts 가 정한다(해상도 자동 조절)
     renderer.setPixelRatio(DPR); renderer.setSize(W, Hh, false);
     ov.width = Math.round(W * DPR); ov.height = Math.round(Hh * DPR);
     if (mobile) { V.x = 16; V.y = Hh * 0.13; V.w = W - 32; V.h = Hh * 0.42; }
