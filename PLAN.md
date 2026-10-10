@@ -19,7 +19,7 @@
 |---|---|---|---|---|
 | S1 | 트레이딩 장면 예시 | 완료(v4) | [docs/prototypes/trading-scene.src.html](docs/prototypes/trading-scene.src.html) — 시나리오 매매·A·B·C 쌓임 반영 | 대표님 확인 |
 | S2 | 화면 기능명세서 | 확정 | [plan/screens.md](plan/screens.md) v3 — 스텝 방식, 전 프로젝트 비트 콘티, 결정 D-1~D-8 기본값 확정 | 대표님 승인 2026-10-10 |
-| S3 | R1 | 진행 | Astro 골격, 토큰, 스텝 컨트롤러, 홈, `/work`, `/work/trading`(TR 16비트) | S2 승인 완료 |
+| S3 | R1 | 구현 완료·대표님 확인 대기 | Astro 골격, 토큰, 스텝 컨트롤러, 홈(목록), 전용 페이지, `/work/trading` 15비트 — `npm run build && npm run preview` | 대표님 확인 |
 | S4 | 나머지 6개 페이지 + `/how` | 열림 | 자산 수집(게임 녹화·앱 화면) 포함 | S3 승인 |
 | S5 | 검수·배포 | 열림 | 375/1440 실브라우저, LCP 실측, reduced-motion | 배포 = 대표님 승인 |
 
