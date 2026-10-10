@@ -9,7 +9,8 @@ featured: false
 order: 6
 year: 2026
 accent: "#9d8df1"
-scene: null
+poster: /posters/labor-office.jpg
+scene: labor-office
 facts: [1인 노무사 사무소, 운영 대시보드 + AI 마케팅 분석, 실제 매출 증대로 연결]
 role: 기획 · 개발
 stack: [Python, Web]

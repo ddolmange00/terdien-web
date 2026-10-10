@@ -9,7 +9,8 @@ featured: false
 order: 7
 year: 2026
 accent: "#f2c14e"
-scene: null
+poster: /posters/brainstorm.jpg
+scene: brainstorm
 facts: [팀 프로젝트용 자체 제작, 링크 하나로 공유, 작성자 기록]
 role: 기획 · 개발
 stack: [Next.js, React Flow, Postgres]

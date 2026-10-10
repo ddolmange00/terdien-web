@@ -1,16 +1,63 @@
 ---
+// 없는 주소 — 입자가 흩어져 "404"를 만들었다가 풀린다(plan/screens.md §5-12).
 import Base from '../layouts/Base.astro';
 ---
 <Base title="404" description="찾는 페이지가 없습니다.">
-  <main class="wrap nf">
-    <p class="code">404</p>
-    <h1>찾는 페이지가 없습니다</h1>
-    <p><a href="/">홈</a> · <a href="/#work">작업</a></p>
+  <main class="nf">
+    <canvas aria-hidden="true" data-nf></canvas>
+    <div class="wrap txt">
+      <p class="code" aria-label="404">404</p>
+      <h1>찾는 페이지가 없습니다</h1>
+      <p class="links"><a href="/">홈으로</a><a href="/#work">작업 보기</a></p>
+    </div>
   </main>
 </Base>
 <style>
-  .nf { min-height: 80svh; display: grid; align-content: center; gap: 16px; }
-  .code { font-family: var(--mark); font-stretch: 125%; font-weight: 700; font-size: clamp(80px, 18vw, 220px); line-height: 1; color: var(--line); }
-  h1 { font-size: clamp(24px, 3vw, 36px); }
-  a { border-bottom: 1px solid var(--line); }
+  .nf { position: relative; min-height: 100svh; display: grid; align-items: end; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .txt { position: relative; padding-bottom: clamp(56px, 10vh, 120px); }
+  .code { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  h1 { font-size: clamp(24px, 3vw, 38px); margin: 0 0 18px; }
+  .links { display: flex; gap: 20px; }
+  .links a { font-size: 15px; padding-bottom: 3px; border-bottom: 1px solid var(--line); transition: border-color 0.3s; }
+  .links a:hover { border-color: var(--accent); }
 </style>
+<script>
+  const cv = document.querySelector<HTMLCanvasElement>('[data-nf]')!;
+  const g = cv.getContext('2d')!;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  type Pt = { x: number; y: number; hx: number; hy: number; sx: number; sy: number; ph: number; c: number };
+  let pts: Pt[] = [], W = 0, H = 0, DPR = 1;
+  const cols = ['#e2b45c', '#e6ebf1', '#7fb4e6', '#5fc4a8'];
+  function build() {
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height; DPR = Math.min(2, devicePixelRatio || 1);
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    // "404" 글자 모양을 작은 캔버스에 그려 채워진 칸을 입자의 집으로 쓴다
+    const off = document.createElement('canvas'), ow = 360, oh = 150; off.width = ow; off.height = oh;
+    const o = off.getContext('2d')!; o.fillStyle = '#fff'; o.font = '800 150px "Archivo", "Pretendard Variable", sans-serif'; o.textAlign = 'center'; o.textBaseline = 'middle'; o.fillText('404', ow / 2, oh / 2 + 6);
+    const d = o.getImageData(0, 0, ow, oh).data, scale = Math.min(W * 0.78 / ow, H * 0.42 / oh), ox = W / 2 - (ow * scale) / 2, oy = H * 0.36 - (oh * scale) / 2;
+    const step = W < 700 ? 4 : 3; pts = [];
+    for (let y = 0; y < oh; y += step) for (let x = 0; x < ow; x += step) if (d[(y * ow + x) * 4 + 3] > 128) {
+      const a = Math.random() * Math.PI * 2, rad = Math.max(W, H) * (0.4 + Math.random() * 0.5);
+      pts.push({ x: 0, y: 0, hx: ox + x * scale, hy: oy + y * scale, sx: W / 2 + Math.cos(a) * rad, sy: H * 0.4 + Math.sin(a) * rad, ph: Math.random(), c: Math.random() < 0.82 ? 1 : Math.floor(Math.random() * 4) });
+    }
+  }
+  const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  let t0 = performance.now(), mx = -1e4, my = -1e4;
+  addEventListener('pointermove', e => { mx = e.clientX; my = e.clientY; });
+  function frame(now: number) {
+    const t = (now - t0) / 1000, cyc = 9, u = reduce ? 0.5 : (t % cyc) / cyc;
+    // 0~0.3 모임, 0.3~0.75 머무름(숨쉬기), 0.75~1 풀림
+    const k = u < 0.3 ? ease(u / 0.3) : u < 0.75 ? 1 : 1 - ease((u - 0.75) / 0.25);
+    g.setTransform(DPR, 0, 0, DPR, 0, 0); g.clearRect(0, 0, W, H);
+    for (const p of pts) {
+      const kk = Math.min(1, Math.max(0, k * 1.25 - p.ph * 0.25));
+      let x = p.sx + (p.hx - p.sx) * kk + Math.sin(t * 1.3 + p.ph * 9) * (1.2 + (1 - kk) * 6), y = p.sy + (p.hy - p.sy) * kk + Math.cos(t * 1.1 + p.ph * 7) * (1.2 + (1 - kk) * 6);
+      const dx = x - mx, dy = y - my, dd = dx * dx + dy * dy; if (dd < 6400) { const f = (1 - Math.sqrt(dd) / 80) * 18; x += (dx / (Math.sqrt(dd) + 0.01)) * f; y += (dy / (Math.sqrt(dd) + 0.01)) * f; }
+      g.globalAlpha = 0.25 + 0.65 * kk; g.fillStyle = cols[p.c]; g.fillRect(x, y, 1.8, 1.8);
+    }
+    if (!reduce) requestAnimationFrame(frame);
+  }
+  (document.fonts?.ready ?? Promise.resolve()).then(() => { build(); requestAnimationFrame(frame); });
+  addEventListener('resize', build);
+</script>
