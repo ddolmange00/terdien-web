@@ -213,35 +213,41 @@ export async function mountScroll(section: HTMLElement, mod: SceneModule, chapte
   stage.classList.remove('loading');
 
   const { ui, rails } = makeUI(section, chapters, N);
-  let pos = 0, visible = true;
+  // target = 스크롤이 가리키는 위치, pos = 그리는 위치. pos 가 target 을 짧게(τ≈90ms) 뒤따라가 스크롤의 덜컥임을 흡수한다
+  let target = 0, pos = 0, visible = true;
   const vh = () => stage.clientHeight || innerHeight;
-  const measure = () => { if (dead) return; const p = scrollPos(section, vh(), N); if (p !== pos) { pos = p; ui(p); } };
+  const measure = () => { if (!dead) target = scrollPos(section, vh(), N); };
   const anchor = (b: number) => section.getBoundingClientRect().top + scrollY + b * vh();
   rails.forEach((el, n) => el.addEventListener('click', () => scrollTo({ top: anchor(chapters[n].first), behavior: 'smooth' })));
   section.querySelector('[data-skip]')?.addEventListener('click', () => scrollTo({ top: anchor(N - 1) + vh(), behavior: 'smooth' }));
   addEventListener('scroll', measure, { passive: true });
   addEventListener('resize', () => { if (dead) return; layout(); scene.resize(); measure(); });
   new IntersectionObserver(es => { visible = es[0].isIntersecting; }, { rootMargin: '100% 0px' }).observe(section);
-  measure(); ui(pos);
+  measure(); pos = target; ui(pos);
+  // 해상도 자동 조절: 보이는 프레임 45장마다 간격 중앙값을 재서 21ms(≈48fps)를 넘으면 한 단계 낮춘다. 가장 낮은 단계에서도 50ms 넘으면 프레임 방식으로
+  const DPRS = [2, 1.6, 1.3];
+  let dprI = 0, settle = 20;
   const ptr0 = { x: 0, y: 0, on: false }, t0 = performance.now(), dts: number[] = [];
-  let last = t0, judged = false;
+  let last = t0;
   const frame = (now: number) => {
     if (dead) return;
-    const dt = now - last; last = now;
+    const dt = Math.min(100, now - last); last = now;
+    if (Math.abs(target - pos) > 1e-4) { pos += (target - pos) * (1 - Math.exp(-dt / 90)); if (Math.abs(target - pos) < 1e-4) pos = target; ui(pos); }
     if (visible && !document.hidden) {
       scene.render(pos, (now - t0) / 1000, ptr0);
-      // 보이는 동안의 처음 4초 프레임 간격으로 판정: 너무 느리면 프레임 방식으로
-      if (!judged) {
+      if (settle > 0) settle--;
+      else {
         dts.push(dt);
-        if (dts.length >= 90) {
-          judged = true;
-          const m = dts.slice(15).sort((a, b) => a - b)[(dts.length - 15) >> 1];
-          dbg?.push(`프레임 간격 중앙값 ${m.toFixed(0)}ms`);
-          if (m > 50) { fail(`느림 ${m.toFixed(0)}ms`); return; }
+        if (dts.length >= 45) {
+          const m = dts.sort((a, b) => a - b)[dts.length >> 1]; dts.length = 0;
+          if (m > 21 && dprI < DPRS.length - 1) {
+            dprI++; (window as unknown as { __capDPR: number }).__capDPR = DPRS[dprI]; scene.resize(); settle = 20;
+            dbg?.push(`프레임 ${m.toFixed(0)}ms → 해상도 ${DPRS[dprI]}배`);
+          } else if (m > 50) { fail(`느림 ${m.toFixed(0)}ms`); return; }
         }
       }
     }
-    if (dbg) dbg.set('pos', `${pos.toFixed(2)} live dt=${dt.toFixed(0)}ms`);
+    if (dbg) dbg.set('pos', `${pos.toFixed(2)}→${target.toFixed(2)} live dt=${dt.toFixed(0)}ms dpr=${DPRS[dprI]}`);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -305,7 +311,8 @@ export function mountSequence(section: HTMLElement, name: string, chapters: Chap
 
   // 스크롤 → 위치
   let pos = 0;
-  const measure = () => { const p = scrollPos(section, H || innerHeight, N); if (p !== pos) { pos = p; dirty = true; ui(p); } };
+  let target = 0;
+  const measure = () => { target = scrollPos(section, H || innerHeight, N); };
   const cur = () => (idx ? pos * idx.per : 0);
 
   // 그리기: resize 에서 정한 배치대로. 위·아래(·양옆)는 배경으로 녹인다
@@ -342,10 +349,17 @@ export function mountSequence(section: HTMLElement, name: string, chapters: Chap
   section.querySelector('[data-skip]')?.addEventListener('click', () => scrollTo({ top: anchor(N - 1) + (H || innerHeight), behavior: 'smooth' }));
   addEventListener('scroll', measure, { passive: true });
   addEventListener('resize', () => { resize(); measure(); });
-  resize(); measure(); ui(pos);
+  resize(); measure(); pos = target; ui(pos);
   let visible = true;
   new IntersectionObserver(es => { visible = es[0].isIntersecting; }, { rootMargin: '100% 0px' }).observe(section);
-  const frame = () => { if (visible && dirty) { dirty = false; draw(); } if (dbg) dbg.set('pos', `${pos.toFixed(2)} frame=${shown} decoded=${bmps.size}`); requestAnimationFrame(frame); };
+  let lastT = performance.now();
+  const frame = (now: number) => {
+    const dt = Math.min(100, now - lastT); lastT = now;
+    if (Math.abs(target - pos) > 1e-4) { pos += (target - pos) * (1 - Math.exp(-dt / 90)); if (Math.abs(target - pos) < 1e-4) pos = target; dirty = true; ui(pos); }   // 실시간 방식과 같은 뒤따름
+    if (visible && dirty) { dirty = false; draw(); }
+    if (dbg) dbg.set('pos', `${pos.toFixed(2)} frame=${shown} decoded=${bmps.size}`);
+    requestAnimationFrame(frame);
+  };
   requestAnimationFrame(frame);
   load();
 }
