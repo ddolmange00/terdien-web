@@ -65,11 +65,13 @@ const catLabel = Object.fromEntries(CATEGORIES.map(c => [c.id, c.label]));
     <!-- H-3 일하는 방식 맛보기 -->
     <section class="how wrap" aria-labelledby="how-title">
       <!-- 일하는 순서를 노선처럼: 빛이 정거장을 차례로 지나며 켠다 -->
+      <p class="how-label">일하는 방식</p>
       <ol class="flow" data-flow aria-label="일하는 순서">
-        <li style="--i:0"><i></i><b>역할 분담</b><span>지시 하나를 역할별로</span></li>
-        <li style="--i:1"><i></i><b>검수</b><span>만든 것은 따로 확인</span></li>
-        <li style="--i:2"><i></i><b>데이터베이스</b><span>배운 것을 쌓아 다음 일에</span></li>
-        <li style="--i:3"><i></i><b>관제</b><span>모든 프로젝트를 한 화면에</span></li>
+        <li style="--i:0"><i></i><b>기획 · 명세</b><span>바로 뛰어들지 않고 계획부터</span></li>
+        <li style="--i:1"><i></i><b>역할 분담</b><span>명세에 맞춰 역할별로</span></li>
+        <li style="--i:2"><i></i><b>만들고 검수</b><span>검수를 거쳐 완성</span></li>
+        <li style="--i:3"><i></i><b>데이터베이스</b><span>배운 것을 쌓아 다음 일에</span></li>
+        <li style="--i:4"><i></i><b>관제</b><span>모든 프로젝트를 한 화면에</span></li>
       </ol>
       <div class="how-row">
         <h2 id="how-title">한 사람이 맡아도,<br /> 일은 팀처럼 돌아갑니다.</h2>
@@ -121,21 +123,34 @@ const catLabel = Object.fromEntries(CATEGORIES.map(c => [c.id, c.label]));
   .empty button { background: none; border: 0; color: var(--fg); text-decoration: underline; cursor: pointer; }
   li[hidden] { display: none; }
 
-  .how { padding-block: clamp(48px, 7vw, 96px) clamp(64px, 8vw, 112px); }
-  /* 노선: 네 칸 가운데에 정거장, 정거장 사이를 잇는 선 위로 빛이 지나간다(4.8초 주기: 3.6초 이동 · 1.2초 쉼) */
-  .flow { --T: 4.8s; position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .flow::before { content: ''; position: absolute; left: 12.5%; right: 12.5%; top: 6px; height: 1px; background: var(--line); }
-  .flow::after { content: ''; position: absolute; top: 5px; left: 12.5%; width: 12%; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--accent)); filter: drop-shadow(0 0 6px var(--accent)); opacity: 0; }
+  .how { position: relative; padding-block: clamp(56px, 8vw, 104px) clamp(64px, 8vw, 112px); }
+  /* 작업 목록과의 경계: 화면 폭 구분선 + 소제목 */
+  .how::before { content: ''; position: absolute; left: 50%; top: 0; width: 100vw; transform: translateX(-50%); border-top: 1px solid var(--line); }
+  .how-label { margin: 0 0 clamp(28px, 4vw, 44px); font-size: 13px; color: var(--muted); }
+  /* 노선: 다섯 칸 가운데에 정거장, 그 사이를 잇는 선 위로 빛이 지나간다(6초 주기: 4.8초 이동 · 1.2초 쉼). 휴대폰은 세로 노선 */
+  .flow { --T: 6s; --n: 5; position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+  .flow::before { content: ''; position: absolute; left: 10%; right: 10%; top: 6px; height: 1px; background: var(--line); }
+  .flow::after { content: ''; position: absolute; top: 5px; left: 0; width: 10%; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--accent)); filter: drop-shadow(0 0 6px var(--accent)); opacity: 0; }
   .flow.on::after { animation: flow-run var(--T) linear infinite; }
-  @keyframes flow-run { 0% { left: 0.5%; opacity: 0; } 6% { opacity: 1; } 75% { left: 75.5%; opacity: 1; } 82%, 100% { left: 75.5%; opacity: 0; } }
+  @keyframes flow-run { 0% { left: 0%; opacity: 0; } 5% { opacity: 1; } 80% { left: 80%; opacity: 1; } 86%, 100% { left: 80%; opacity: 0; } }
   .flow li { position: relative; display: grid; justify-items: center; text-align: center; gap: 6px; padding: 0 6px; }
-  .flow i { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--bg); box-sizing: border-box; transition: border-color 0.4s; }
+  .flow i { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--bg); box-sizing: border-box; }
   .flow.on i { animation: flow-lit var(--T) linear infinite; animation-delay: calc(var(--i) * 1.2s); }
-  @keyframes flow-lit { 0% { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent); } 30% { background: var(--bg); box-shadow: 0 0 0 0 transparent; border-color: var(--accent); } 100% { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); } }
-  .flow b { margin-top: 8px; font-size: 15px; font-weight: 600; letter-spacing: -0.02em; }
-  .flow span { font-size: 12.5px; line-height: 1.5; color: var(--muted); word-break: keep-all; max-width: 12em; }
+  @keyframes flow-lit { 0% { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent); } 24% { background: var(--bg); box-shadow: 0 0 0 0 transparent; border-color: var(--accent); } 100% { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); } }
+  .flow b { margin-top: 8px; font-size: 15px; font-weight: 600; letter-spacing: -0.02em; white-space: nowrap; }
+  .flow span { font-size: 12.5px; line-height: 1.5; color: var(--muted); word-break: keep-all; max-width: 11em; }
   @media (prefers-reduced-motion: reduce) { .flow.on::after { animation: none; } .flow.on i { animation: none; border-color: var(--accent); } }
-  @media (max-width: 560px) { .flow b { font-size: 13px; } .flow span { font-size: 11px; } .flow li { padding: 0 2px; } }
+  @media (max-width: 640px) {
+    .flow { grid-template-columns: 1fr; gap: 18px; padding-left: 4px; }
+    .flow::before { left: 10px; right: auto; top: 8px; bottom: 8px; width: 1px; height: auto; }
+    .flow::after { left: 9px; top: 0; width: 3px; height: 18%; background: linear-gradient(180deg, transparent, var(--accent)); }
+    @keyframes flow-run-v { 0% { top: 0%; opacity: 0; } 5% { opacity: 1; } 80% { top: 82%; opacity: 1; } 86%, 100% { top: 82%; opacity: 0; } }
+    .flow.on::after { animation-name: flow-run-v; }
+    .flow li { grid-template-columns: 13px auto 1fr; justify-items: start; align-items: baseline; text-align: left; gap: 14px; padding: 0; }
+    .flow i { position: relative; top: 2px; }
+    .flow b { margin: 0; font-size: 15px; }
+    .flow span { max-width: none; font-size: 13px; }
+  }
   .how-row { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px; margin-top: clamp(36px, 5vw, 56px); }
   .how-row h2 { font-size: clamp(24px, 3vw, 40px); max-width: 18em; }
   .how-go { font-size: 15px; border-bottom: 1px solid var(--line); padding-bottom: 2px; }

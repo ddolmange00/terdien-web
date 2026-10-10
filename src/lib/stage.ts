@@ -48,6 +48,7 @@ function makeUI(section: HTMLElement, chapters: Chapter[], N: number) {
     const nb = Math.floor(b + 0.5), last = !!sumEl && nb >= N - 1;   // 마지막 비트: 장 문구 대신 한 줄 요약
     chs.forEach((el, n) => el.classList.toggle('on', n === c && !last));
     sumEl?.classList.toggle('on', last); notes.forEach(el => el.classList.toggle('on', Number(el.dataset.note) === nb));
+    section.classList.toggle('at-end', last);   // 마지막 비트: 건너뛰기 숨김(요약·문의 자리)
     rails.forEach((el, n) => {
       const first = chapters[n].first, end = n + 1 < chapters.length ? chapters[n + 1].first : N;
       el.style.setProperty('--fill', String(Math.max(0, Math.min(1, (p - first + 1) / (end - first)))));
@@ -142,7 +143,7 @@ function makeDebug() {
 // ---------- 휴대폰 공용 ----------
 // 세로 배치: 레일 → 그림 띠 → 문구. 장면은 휴대폰 배치(390×720 기준)로 그리고, 그중 시각화 띠(BAND_T~BAND_B, 범례 포함)만 보이게 놓는다.
 // 남는 높이는 띠 위 30%·아래 70%. 키 작은 화면은 띠를 줄여(가운데) 문구 자리를 지킨다. 문구는 띠 바로 아래에서 시작한다(--copy-top).
-const BAND_T = 56, BAND_B = 420, COPY = 236, SKIP = 44, FW = 390, FH = 720;
+const BAND_T = 56, BAND_B = 420, COPY = 290, SKIP = 40, FW = 390, FH = 720;   // COPY = 요약+문의 버튼까지 들어가는 높이
 type PhoneL = { s: number; x0: number; top: number; bandT: number; bandB: number; railB: number };
 function phoneLayout(stage: HTMLElement, section: HTMLElement): PhoneL {
   const W = stage.clientWidth || innerWidth, H = stage.clientHeight || innerHeight;

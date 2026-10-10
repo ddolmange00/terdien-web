@@ -1,5 +1,5 @@
 // 일하는 방식 장면 — plan/screens.md §5-11 (HW-1a … HW-4a). 캔버스 2D.
-// 축 원리: 지시 하나가 역할로 나뉘고 따로 검증되며, 배운 것이 데이터베이스에 쌓여 다음 일에 쓰인다.
+// 축 원리: 일이 들어오면 먼저 기획하고 명세서를 쓴 뒤, 명세에 맞춰 역할을 나눠 만들고 검수하며, 배운 것은 데이터베이스에 쌓여 다음 일에 쓰인다.
 // render(pos, time): pos = 비트 b + 전환 진행 k, k = 0 이면 비트 b 의 멈춘 화면.
 import { HOW } from './how.meta';
 import { makeAnnot } from './_annot';
@@ -99,32 +99,46 @@ export function createScene(canvas: HTMLCanvasElement) {
       mix(L2[i], k12); mix(L3[i], k23); mix(L4[i], k34); mix({ ...L4[i], a: 0 }, k45);
       return o;
     });
-    const appear = (i: number) => p1 > 0 ? eback(clamp((p1 - 0.25 - i * 0.1) / 0.35, 0, 1)) : 0;
+    const appear = (i: number) => p1 > 0 ? eback(clamp((p1 - 0.5 - i * 0.08) / 0.3, 0, 1)) : 0;   // 명세가 다 쓰인 뒤 역할이 나뉜다
 
-    // ---------- HW-1: 빛점 + 메시지 → 역할 카드 ----------
-    const orbA = 1 - sm(0.2, 0.55, p1);
-    if (orbA > 0.01 || p4 > 0) {
-      const ox = cx, oy = cy - 18 * s;
-      if (orbA > 0.01) {
-        glowDot(ox, oy, 70 * s * (1 + 0.08 * Math.sin(time * 2)), ACC, 0.55 * orbA); glowDot(ox, oy, 12 * s, '#fff6dc', orbA);
-        const mw = 230 * s, mh = 36 * s; glass(ox - mw / 2, oy + 34 * s, mw, mh, mh / 2, orbA);
-        g.save(); g.globalAlpha = orbA; g.fillStyle = ACC; g.beginPath(); g.arc(ox - mw / 2 + 18 * s, oy + 34 * s + mh / 2, 3.2 * s, 0, TAU); g.fill(); g.restore();
-        squig(ox - mw / 2 + 30 * s, oy + 34 * s + mh / 2, mw * (0.62 + 0.04 * Math.sin(time)), orbA, 1.3);
-        if (Math.floor(time * 1.6) % 2 === 0) { g.save(); g.globalAlpha = orbA; g.fillStyle = FG; g.fillRect(ox - mw / 2 + 30 * s + mw * 0.66, oy + 34 * s + mh / 2 - 8 * s, 1.6, 16 * s); g.restore(); }
+    // ---------- HW-1: 빛점 + 메시지(지시) → 명세서(기획) → 명세에 맞춰 역할 카드 ----------
+    const orbA = 1 - sm(0.12, 0.32, p1);
+    const dw = 220 * s, dh = 92 * s, dx = cx - dw / 2, dy = V.y + V.h * 0.06;   // 명세서 자리
+    if (orbA > 0.01) {
+      // 0단계: 빛점과 지시 한 줄. 1b 초반에 명세서 자리로 접혀 올라간다
+      const k = sm(0.12, 0.32, p1), ox = lerp(cx, cx, k), oy = lerp(cy - 18 * s, dy + dh / 2, k);
+      glowDot(ox, oy, 70 * s * (1 + 0.08 * Math.sin(time * 2)) * (1 - 0.5 * k), ACC, 0.55 * orbA); glowDot(ox, oy, 12 * s, '#fff6dc', orbA);
+      const mw = 230 * s, mh = 36 * s, my0 = oy + 34 * s * (1 - k); glass(ox - mw / 2, my0, mw, mh, mh / 2, orbA);
+      g.save(); g.globalAlpha = orbA; g.fillStyle = ACC; g.beginPath(); g.arc(ox - mw / 2 + 18 * s, my0 + mh / 2, 3.2 * s, 0, TAU); g.fill(); g.restore();
+      squig(ox - mw / 2 + 30 * s, my0 + mh / 2, mw * (0.62 + 0.04 * Math.sin(time)), orbA, 1.3);
+      if (Math.floor(time * 1.6) % 2 === 0) { g.save(); g.globalAlpha = orbA; g.fillStyle = FG; g.fillRect(ox - mw / 2 + 30 * s + mw * 0.66, my0 + mh / 2 - 8 * s, 1.6, 16 * s); g.restore(); }
+    }
+    // 명세서: 항목이 하나씩 채워지고 체크된다(기획) → 다 쓰이면 명세에서 역할 카드로 빛이 나간다
+    const docA = sm(0.2, 0.36, p1) * (1 - k12);
+    if (docA > 0.01) {
+      const ready = sm(0.42, 0.5, p1);
+      // 명세 → 역할 연결선(명세가 끝난 뒤)
+      if (ready > 0) ROLES.forEach((r, i) => { const L = lay[i], tx = L.x + cw / 2; g.save(); g.globalAlpha = docA * ready * 0.4; g.strokeStyle = rgba(r.col, 0.7); g.lineWidth = 1; g.beginPath(); g.moveTo(cx, dy + dh); g.bezierCurveTo(cx, dy + dh + 40, tx, L.y - 40, tx, L.y); g.stroke(); g.restore(); A.comet([[cx, dy + dh], [lerp(cx, tx, 0.5), lerp(dy + dh, L.y, 0.5)], [tx, L.y]], (time * 0.35 + i * 0.25) % 1, { col: r.col, tail: 30, w: 1.6, a: docA * ready * 0.8 }); });
+      glass(dx, dy, dw, dh, 12 * s, docA, 'rgba(226,180,92,.42)');
+      g.save(); g.globalAlpha = docA;
+      // 머리: 문서 아이콘 + '명세서'
+      const ix = dx + 14 * s, iy = dy + 12 * s, iw = 12 * s, ih = 15 * s;
+      g.strokeStyle = ACC; g.lineWidth = 1.4; g.lineJoin = 'round'; g.beginPath(); g.moveTo(ix, iy); g.lineTo(ix + iw * 0.65, iy); g.lineTo(ix + iw, iy + ih * 0.28); g.lineTo(ix + iw, iy + ih); g.lineTo(ix, iy + ih); g.closePath(); g.stroke();
+      g.fillStyle = FG; g.font = SANS(fs + 1, 700); g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('명세서', ix + iw + 8 * s, iy + ih / 2);
+      // 항목 셋: 쓰이고(물결이 자라고) 체크된다
+      for (let n = 0; n < 3; n++) {
+        const ry = dy + 40 * s + n * 17 * s, w0 = sm(0.22 + n * 0.06, 0.32 + n * 0.06, p1), ck = sm(0.3 + n * 0.06, 0.36 + n * 0.06, p1), bx = dx + 16 * s, bs = 9 * s;
+        if (w0 <= 0) continue;
+        g.globalAlpha = docA * w0;
+        g.strokeStyle = ck > 0.5 ? ACC : 'rgba(230,235,241,.45)'; g.lineWidth = 1.2; rr(bx, ry - bs / 2, bs, bs, 2); g.stroke();
+        if (ck > 0) { g.strokeStyle = ACC; g.lineWidth = 1.6; g.beginPath(); g.moveTo(bx + bs * 0.2, ry); g.lineTo(bx + bs * 0.42, ry + bs * 0.24); g.lineTo(bx + bs * 0.2 + (bs * 0.62) * ck, ry - bs * 0.28 * ck); g.stroke(); }
+        g.restore(); squig(bx + bs + 8 * s, ry, (dw - 50 * s) * (n === 2 ? 0.6 : 0.85) * w0, docA * w0, n * 1.7); g.save(); g.globalAlpha = docA;
       }
-      // 갈라짐: 빛점에서 카드로 날아가는 빛
-      if (p1 > 0.15 && p1 < 0.75) ROLES.forEach((r, i) => { const L = lay[i], tx = L.x + cw / 2, ty = L.y + ch / 2, u = sm(0.15 + i * 0.04, 0.55 + i * 0.04, p1); if (u <= 0 || u >= 1) return; const pts: [number, number][] = []; for (let q = 0; q <= 16; q++) { const e = eio(u) * (q / 16); pts.push([lerp(ox, tx, e), lerp(oy, ty, e) - Math.sin(e * Math.PI) * 60 * s]); } A.comet(pts, 1, { col: r.col, tail: 70, w: 2.2 }); });
+      g.restore();
+      A.chip(dx + dw - 4, dy - 6, '기획 · 명세', { a: docA * sm(0.24, 0.34, p1), dot: ACC, align: 'right', size: fs, sub: '계획부터' });
+      if (ready > 0) A.chip(cx, dy + dh + (mobile ? 16 : 22), '명세에 맞춰 역할 분담', { a: docA * ready * sm(0.5, 0.62, p1), size: fs - 1 });
     }
 
-    // 지시 알약(1b): 위로 올라가 작게 남고, 카드마다 옅은 선이 이어진다
-    const pillA = sm(0.45, 0.8, p1) * (1 - k12);
-    if (pillA > 0.01) {
-      const mw = 168 * s, mh = 28 * s, mx = cx - mw / 2, my = V.y + V.h * 0.14;
-      ROLES.forEach((r, i) => { const L = lay[i]; g.save(); g.globalAlpha = pillA * 0.4; g.strokeStyle = rgba(r.col, 0.7); g.lineWidth = 1; g.beginPath(); g.moveTo(cx, my + mh); g.bezierCurveTo(cx, my + mh + 40, L.x + cw / 2, L.y - 40, L.x + cw / 2, L.y); g.stroke(); g.restore(); A.comet([[cx, my + mh], [lerp(cx, L.x + cw / 2, 0.5), lerp(my + mh, L.y, 0.5)], [L.x + cw / 2, L.y]], (time * 0.35 + i * 0.25) % 1, { col: r.col, tail: 30, w: 1.6, a: pillA * 0.8 }); });
-      glass(mx, my, mw, mh, mh / 2, pillA, 'rgba(226,180,92,.4)');
-      g.save(); g.globalAlpha = pillA; g.fillStyle = ACC; g.beginPath(); g.arc(mx + 14 * s, my + mh / 2, 3 * s, 0, TAU); g.fill(); g.restore();
-      squig(mx + 24 * s, my + mh / 2, mw - 38 * s, pillA, 1.3);
-    }
     // 역할 카드(HW-1b ~ HW-2a, 4a 직전에 다시)
     const cardsVisible = p1 > 0.2 && k45 < 1;
     if (cardsVisible) ROLES.forEach((r, i) => {
@@ -173,7 +187,7 @@ export function createScene(canvas: HTMLCanvasElement) {
       }
       // 완료 칸에 쌓인 조각
       for (let n = 0; n < Math.min(9, 3 + done); n++) { const c = n % 3, r2 = Math.floor(n / 3), tx = bx + 14 + c * (tile * 0.8 + 6), ty = by + bh - 16 - (r2 + 1) * (tile * 0.8 + 6); g.save(); g.globalAlpha = pipeA; g.fillStyle = 'rgba(95,196,168,.12)'; rr(tx, ty, tile * 0.8, tile * 0.8, 5); g.fill(); g.strokeStyle = rgba(TEAL, 0.8); g.lineWidth = 1.2; g.stroke(); g.restore(); }
-      A.chip(chk.x + cw / 2, chk.y - 12, '따로 확인', { a: pipeA * sm(0.4, 0.7, p2), tone: 'ok', size: fs });
+      A.chip(chk.x + cw / 2, chk.y - 12, '검수', { a: pipeA * sm(0.4, 0.7, p2), tone: 'ok', size: fs });
     }
 
     // ---------- HW-3: 데이터베이스(표 3개 × 기록 11칸, 기록끼리 관계선) ----------

@@ -3,26 +3,36 @@
 import Base from '../layouts/Base.astro';
 import SceneStage from '../components/SceneStage.astro';
 import { SCENE_META } from '../scenes/index';
+import Poster from '../components/Poster.astro';
+import { allProjects, CATEGORIES } from '../lib/projects';
+const works = allProjects().slice(0, 4);
+const catLabel = Object.fromEntries(CATEGORIES.map(c => [c.id, c.label]));
 const meta = SCENE_META.how;
 ---
-<Base title="일하는 방식" description="TERDIEN이 일하는 방식 — 지시 하나를 역할로 나누고, 따로 확인하고, 배운 것을 데이터베이스에 쌓아 다음 일에 씁니다." image="/og/how.jpg">
+<Base title="일하는 방식" description="TERDIEN이 일하는 방식 — 먼저 기획하고 명세서를 쓰고, 명세에 맞춰 역할을 나눠 만들고 검수하며, 배운 것을 데이터베이스에 쌓아 다음 일에 씁니다." image="/og/how.jpg">
   <main>
     <header class="intro wrap">
       <p class="cat">일하는 방식</p>
       <h1>한 사람이 맡아도,<br /> 일은 팀처럼 돌아갑니다.</h1>
-      <p class="one">지시 하나가 역할로 나뉘고, 따로 확인되고, 배운 것이 데이터베이스에 쌓여 다음 일에 쓰입니다.</p>
+      <p class="one">일이 들어오면 먼저 기획하고 명세서를 씁니다. 명세에 맞춰 역할을 나눠 만들고 검수하며, 배운 것은 데이터베이스에 쌓아 다음 일에 씁니다.</p>
     </header>
     <SceneStage name="how" chapters={meta.chapters} notes={meta.notes} summary={meta.summary} beats={meta.durations.length} title="일하는 방식">
       <ol class="fallback-list">
-        <li><b>지시</b> 하나의 지시를 역할별 작업으로 나눕니다.</li>
-        <li><b>검수</b> 만든 것과 확인하는 것을 따로 둡니다.</li>
+        <li><b>계획</b> 기획하고 명세서를 쓴 뒤, 명세에 맞춰 역할을 나눕니다.</li>
+        <li><b>검수</b> 만든 것은 검수를 거쳐 완성합니다.</li>
         <li><b>데이터베이스</b> 배운 것을 데이터베이스에 쌓아 다음 일에 씁니다.</li>
         <li><b>관제</b> 모든 프로젝트를 한 화면에서 봅니다.</li>
       </ol>
     </SceneStage>
-    <a class="next" href="/#work">
-      <div class="wrap"><p class="cat">이렇게 만든 것들</p><h2>작업 보기 →</h2></div>
-    </a>
+    <!-- 이렇게 만든 것들: 작업 목록 앞 네 개 + 전체 보기 -->
+    <nav class="made" aria-label="이렇게 만든 것들">
+      <div class="wrap">
+        <div class="made-head"><p class="made-label">이렇게 만든 것들</p><a class="made-all" href="/#work">전체 작업 보기 →</a></div>
+        <ul class="made-grid">{works.map(pj => (
+          <li><a href={`/work/${pj.slug}`} style={`--pc:${pj.accent}`}><Poster p={pj} /><p class="mc">{catLabel[pj.category]} · {pj.status}</p><h2 style={`view-transition-name: t-${pj.slug}`}>{pj.title}</h2></a></li>
+        ))}</ul>
+      </div>
+    </nav>
   </main>
 </Base>
 <style>
@@ -33,9 +43,18 @@ const meta = SCENE_META.how;
   .fallback-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
   .fallback-list li { padding: 18px 0; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 18px; }
   .fallback-list b { color: var(--fg); margin-right: 16px; }
-  .next { display: block; border-top: 1px solid var(--line); padding-block: clamp(56px, 8vw, 104px); transition: background 0.5s; }
-  .next:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
-  .next h2 { font-size: clamp(28px, 4.4vw, 60px); margin-top: 10px; }
+  .made { background: var(--bg-2); border-top: 1px solid var(--line); padding-block: clamp(40px, 6vw, 72px); }
+  .made-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+  .made-label { margin: 0; font-size: 13px; color: var(--muted); }
+  .made-all { font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+  .made-all:hover { color: var(--fg); border-color: var(--accent); }
+  .made-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .made-grid a { display: block; padding: 10px 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); transition: border-color 0.4s, background 0.4s; }
+  .made-grid a:hover { border-color: color-mix(in srgb, var(--pc) 60%, var(--line)); background: color-mix(in srgb, var(--pc) 5%, var(--bg)); }
+  .made-grid :global(.poster) { border-radius: 8px; }
+  .mc { margin: 12px 0 4px; font-size: 12px; color: var(--muted); }
+  .made-grid h2 { margin: 0; font-size: clamp(15px, 1.4vw, 18px); letter-spacing: -0.03em; word-break: keep-all; }
+  @media (max-width: 760px) { .made-grid { grid-template-columns: 1fr 1fr; gap: 10px; } }
 </style>
 <script>
   import { mountScene } from '../lib/stage';
