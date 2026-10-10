@@ -1,0 +1,10 @@
+# PROJECT_LAYOUT §5-3
+env/
+data/
+logs/
+*.log
+.venv/
+.*_cache/
+node_modules/
+dist/
+.astro/
