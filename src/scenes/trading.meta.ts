@@ -11,3 +11,5 @@ export const TRADING = {
   //        1a  1b   1c   2a   2b   2c   2d   2e   3a   3b   3c   4a   4b   4c   5a
   durations: [0, 2.8, 2.6, 2.4, 2.2, 2.6, 2.8, 2.6, 2.2, 2.8, 1.8, 3.2, 2.4, 2.8, 3.0],
 };
+
+export default TRADING;

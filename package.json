@@ -9,6 +9,7 @@
     "fonts": "node scripts/fetch-pretendard.mjs"
   },
   "dependencies": {
-    "astro": "7.3.4"
+    "astro": "7.3.4",
+    "three": "0.186.1"
   }
 }

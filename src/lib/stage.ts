@@ -1,12 +1,19 @@
 // 장면 무대: 캔버스 렌더 루프 + 스텝 컨트롤러 + 장 문구·레일 DOM. plan/screens.md §4-4·§4-5.
 import { createStep } from './step';
 
-export interface SceneModule {
-  createScene(canvas: HTMLCanvasElement): { resize(): void; render(pos: number, time: number, ptr: { x: number; y: number; on: boolean }): void; beats: number };
+export interface SceneInstance {
+  resize(): void;
+  render(pos: number, time: number, ptr: { x: number; y: number; on: boolean }): void;
+  beats: number;
+  /** 자산(모델·텍스처)을 다 불러오면 풀린다. 없으면 바로 준비된 것으로 본다. 풀리기 전엔 무대에 '불러오는 중'. */
+  ready?: Promise<void>;
+  /** 정지 화면 캡처 — WebGL 은 그린 직후 같은 작업 안에서 읽어야 하므로 장면이 직접 그리고 읽는다. 없으면 render 후 canvas 를 읽는다. */
+  still?(pos: number): string;
 }
+export interface SceneModule { createScene(canvas: HTMLCanvasElement): SceneInstance }
 interface Chapter { first: number }
 
-export function mountStage(section: HTMLElement, mod: SceneModule, chapters: Chapter[], durations: number[]) {
+export async function mountStage(section: HTMLElement, mod: SceneModule, chapters: Chapter[], durations: number[]) {
   const stage = section.querySelector<HTMLElement>('[data-stage]')!;
   const canvas = section.querySelector<HTMLCanvasElement>('canvas')!;
   const chs = [...section.querySelectorAll<HTMLElement>('[data-ch]')];
@@ -15,19 +22,26 @@ export function mountStage(section: HTMLElement, mod: SceneModule, chapters: Cha
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const scene = mod.createScene(canvas);
   const N = durations.length;
+  if (scene.beats !== N) console.warn(`[scene] 비트 수 불일치: 장면 ${scene.beats} · 명세 ${N}`);
+  await scene.ready;
+  stage.classList.remove('loading');
+  const shot = (b: number) => {
+    if (scene.still) return scene.still(b);
+    scene.render(b, 0, { x: 0, y: 0, on: false });
+    return canvas.toDataURL('image/webp', 0.85);
+  };
   const chapterOf = (b: number) => { let c = 0; chapters.forEach((ch, n) => { if (b >= ch.first) c = n; }); return c; };
 
   // 모션 줄이기: 컨트롤러를 끄고 장마다 마지막 비트의 멈춘 화면을 세로로 나열(GLB-RM-001)
   if (reduce) {
-    section.classList.add('still');
     const holder = section.querySelector<HTMLElement>('[data-stills]')!;
     chapters.forEach((ch, n) => {
       const endBeat = n + 1 < chapters.length ? chapters[n + 1].first - 1 : N - 1;
-      scene.render(endBeat, 0, { x: 0, y: 0, on: false });
-      const img = new Image(); img.src = canvas.toDataURL('image/webp', 0.85); img.alt = '';
-      const fig = document.createElement('figure'); fig.append(img, Object.assign(document.createElement('figcaption'), { textContent: chs[n]?.querySelector('h2')?.textContent ?? '' }));
+      const img = new Image(); img.src = shot(endBeat); img.alt = '';
+      const fig = document.createElement('figure'); fig.append(img, Object.assign(document.createElement('figcaption'), { textContent: chs[n]?.querySelector('h2')?.textContent ?? chs[n]?.querySelector('.eyebrow')?.textContent ?? '' }));
       holder.append(fig);
     });
+    section.classList.add('still');   // 캡처가 끝난 뒤 무대를 숨긴다(숨긴 캔버스는 크기 0)
     return;
   }
 

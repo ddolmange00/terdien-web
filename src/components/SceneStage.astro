@@ -1,11 +1,11 @@
 ---
 // 장면 섹션(PRJ-SCN-001): 높이 = 비트 수 × 무대 높이, sticky 무대 안에 캔버스·장 문구·레일·건너뛰기.
 interface Chapter { id: string; rail: string; copy: string; first: number }
-interface Props { chapters: Chapter[]; beats: number; title: string }
-const { chapters, beats, title } = Astro.props;
+interface Props { name: string; chapters: Chapter[]; beats: number; title: string }
+const { name, chapters, beats, title } = Astro.props;
 ---
-<section class="scene" style={`--beats:${beats}`} data-scene aria-label={`${title} 시연`}>
-  <div class="stage" data-stage>
+<section class="scene" style={`--beats:${beats}`} data-scene={name} aria-label={`${title} 시연`}>
+  <div class="stage loading" data-stage>
     <canvas aria-hidden="true"></canvas>
     <p class="demo">시연 데이터</p>
     <div class="copy">
@@ -21,8 +21,10 @@ const { chapters, beats, title } = Astro.props;
     </ol>
     <button class="skip" type="button" data-skip>건너뛰기</button>
     <p class="hint" data-hint>스크롤</p>
+    <p class="load" aria-hidden="true">불러오는 중</p>
   </div>
   <div class="stills" data-stills></div>
+  <div class="fb wrap"><slot /></div>
 </section>
 
 <style>
@@ -46,6 +48,14 @@ const { chapters, beats, title } = Astro.props;
   .skip:hover { color: var(--fg); }
   .hint { position: absolute; right: var(--gutter); top: 50%; transform: translateY(-50%); writing-mode: vertical-rl; letter-spacing: 0.2em; font-size: 11px; color: var(--muted); transition: opacity 0.6s; z-index: 2; }
   .stills { display: none; }
+  .fb { display: none; }
+  .scene.fallback { height: auto; }
+  .scene.fallback .stage, .scene.fallback .stills { display: none; }
+  .scene.fallback .fb { display: block; padding-bottom: 40px; }
+  .stage.loading canvas { opacity: 0; }
+  canvas { transition: opacity 0.8s var(--ease-out); }
+  .load { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 12px; letter-spacing: 0.18em; color: var(--muted); opacity: 0; transition: opacity 0.4s; pointer-events: none; }
+  .stage.loading .load { opacity: 1; }
 
   /* 모션 줄이기: 고정 무대 대신 정적 그림 나열 */
   .scene.still { height: auto; }
