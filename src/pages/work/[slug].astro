@@ -3,7 +3,7 @@
 import Base from '../../layouts/Base.astro';
 import Poster from '../../components/Poster.astro';
 import SceneStage from '../../components/SceneStage.astro';
-import { allProjects, nextProject, type Project } from '../../lib/projects';
+import { allProjects, neighbors, CATEGORIES, type Project } from '../../lib/projects';
 import { SCENE_META } from '../../scenes/index';
 
 export function getStaticPaths() {
@@ -11,7 +11,8 @@ export function getStaticPaths() {
 }
 interface Props { p: Project }
 const { p } = Astro.props;
-const next = nextProject(p.slug);
+const nb = neighbors(p.slug);
+const catLabel = Object.fromEntries(CATEGORIES.map(c => [c.id, c.label]));
 const meta = p.scene ? SCENE_META[p.scene] : undefined;
 ---
 <Base title={p.title} description={`${p.title} — ${p.oneLiner}`} image={p.scene || p.link ? `/og/${p.slug}.jpg` : undefined}>
@@ -48,12 +49,30 @@ const meta = p.scene ? SCENE_META[p.scene] : undefined;
 
     {p.credits?.length ? <section class="credits wrap" aria-label="자산 출처">{p.credits.map(c => <p>{c}</p>)}</section> : null}
 
-    <a class="next" href={`/work/${next.slug}`}>
+    <!-- P-5 다른 작업: 홈 작업 목록 순서의 앞·뒤 작업 -->
+    <nav class="more" aria-label="다른 작업">
       <div class="wrap">
-        <p class="cat">다음 프로젝트</p>
-        <h2>{next.title} →</h2>
+        <div class="more-head">
+          <p class="more-label">다른 작업 <span class="tnum">{String(nb.index).padStart(2, '0')} / {String(nb.total).padStart(2, '0')}</span></p>
+          <a class="more-all" href="/#work">전체 작업 보기 →</a>
+        </div>
+        <div class="more-grid">
+          {[['prev', '← 이전', nb.prev], ['next', '다음 →', nb.next]].map(([k, dir, q]) => {
+            const pj = q as Project;
+            return (
+              <a class:list={['mcard', k]} href={`/work/${pj.slug}`} style={`--pc:${pj.accent}`}>
+                <div class="mthumb"><Poster p={pj} /></div>
+                <div class="mtext">
+                  <p class="mdir">{dir as string}</p>
+                  <h2>{pj.title}</h2>
+                  <p class="mcat">{catLabel[pj.category]} · {pj.status}</p>
+                </div>
+              </a>
+            );
+          })}
+        </div>
       </div>
-    </a>
+    </nav>
   </main>
 </Base>
 
@@ -87,9 +106,29 @@ const meta = p.scene ? SCENE_META[p.scene] : undefined;
   .stack li { font-size: 13px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; }
   .credits { padding-bottom: clamp(48px, 6vw, 80px); display: grid; gap: 8px; max-width: 60em; }
   .credits p { font-size: 12px; line-height: 1.6; color: var(--muted); }
-  .next { display: block; border-top: 1px solid var(--line); padding-block: clamp(56px, 8vw, 104px); transition: background 0.5s; }
-  .next:hover { background: color-mix(in srgb, var(--pc) 8%, transparent); }
-  .next h2 { font-size: clamp(28px, 4.4vw, 60px); margin-top: 10px; }
+  /* 다른 작업: 배경을 한 단계 올려 본문과 구분, 카드 두 장(썸네일 + 방향·제목·분류) */
+  .more { background: var(--bg-2); border-top: 1px solid var(--line); padding-block: clamp(40px, 6vw, 72px); }
+  .more-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+  .more-label { margin: 0; font-size: 13px; color: var(--muted); letter-spacing: 0.02em; }
+  .more-label span { margin-left: 8px; color: var(--fg); }
+  .more-all { font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+  .more-all:hover { color: var(--fg); border-color: var(--accent); }
+  .more-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .mcard { display: grid; grid-template-columns: minmax(110px, 38%) 1fr; gap: 18px; align-items: center; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); transition: border-color 0.4s, background 0.4s; }
+  .mcard:hover { border-color: color-mix(in srgb, var(--pc) 60%, var(--line)); background: color-mix(in srgb, var(--pc) 5%, var(--bg)); }
+  .mcard.next { grid-template-columns: 1fr minmax(110px, 38%); }
+  .mcard.next .mthumb { order: 2; }
+  .mcard.next .mtext { text-align: right; }
+  .mthumb :global(.poster) { border-radius: 8px; }
+  .mdir { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
+  .mtext h2 { margin: 0; font-size: clamp(17px, 1.6vw, 21px); letter-spacing: -0.03em; line-height: 1.3; word-break: keep-all; }
+  .mcat { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+  @media (max-width: 680px) {
+    .more-grid { grid-template-columns: 1fr; gap: 10px; }
+    .mcard, .mcard.next { grid-template-columns: 112px 1fr; gap: 14px; padding: 10px; }
+    .mcard.next .mthumb { order: 0; }
+    .mcard.next .mtext { text-align: left; }
+  }
 </style>
 
 <script>

@@ -1,5 +1,5 @@
 ---
-// GLB-HDR-001 — 내리면 숨고 올리면 나타난다. 장면 무대 위에서는 투명.
+// GLB-HDR-001 — 내리면 숨고 올리면 나타난다. 맨 위가 아니면 반투명 배경(본문과 겹침 방지).
 ---
 <header class="hdr" data-hdr>
   <a class="mark" href="/" aria-label="TERDIEN 홈">TERDIEN</a>
@@ -16,9 +16,11 @@
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
     padding: calc(18px + env(safe-area-inset-top, 0px)) var(--gutter) 18px;
     background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 85%, transparent), transparent);
-    transition: transform 0.5s var(--ease-out), opacity 0.4s;
+    transition: transform 0.5s var(--ease-out), opacity 0.4s, background 0.3s;
   }
   .hdr.hide { transform: translateY(-100%); opacity: 0; }
+  /* 맨 위가 아니면 배경을 깔아 본문 글자와 겹치지 않게 */
+  .hdr.solid { background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 1px 0 color-mix(in srgb, var(--line) 70%, transparent); }
   .mark { font-family: var(--mark); font-weight: 700; font-stretch: 125%; letter-spacing: 0.14em; font-size: 15px; }
   nav { display: flex; gap: clamp(14px, 2.4vw, 28px); font-size: 14px; color: var(--muted); }
   nav a:hover { color: var(--fg); }
@@ -30,6 +32,7 @@
   addEventListener('scroll', () => {
     const y = scrollY;
     hdr.classList.toggle('hide', y > last && y > 120);
+    hdr.classList.toggle('solid', y > 40);
     last = y;
   }, { passive: true });
 </script>

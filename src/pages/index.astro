@@ -64,15 +64,17 @@ const catLabel = Object.fromEntries(CATEGORIES.map(c => [c.id, c.label]));
 
     <!-- H-3 일하는 방식 맛보기 -->
     <section class="how wrap" aria-labelledby="how-title">
-      <svg class="how-line" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true" data-line>
-        <path d="M0 80 C 200 80, 260 30, 420 34 S 680 96, 820 70 S 1060 24, 1200 40" />
-        <circle cx="420" cy="34" r="5" /><circle cx="820" cy="70" r="5" /><circle cx="1200" cy="40" r="5" />
-      </svg>
+      <!-- 일하는 순서를 노선처럼: 빛이 정거장을 차례로 지나며 켠다 -->
+      <ol class="flow" data-flow aria-label="일하는 순서">
+        <li style="--i:0"><i></i><b>역할 분담</b><span>지시 하나를 역할별로</span></li>
+        <li style="--i:1"><i></i><b>검수</b><span>만든 것은 따로 확인</span></li>
+        <li style="--i:2"><i></i><b>데이터베이스</b><span>배운 것을 쌓아 다음 일에</span></li>
+        <li style="--i:3"><i></i><b>관제</b><span>모든 프로젝트를 한 화면에</span></li>
+      </ol>
       <div class="how-row">
         <h2 id="how-title">한 사람이 맡아도,<br /> 일은 팀처럼 돌아갑니다.</h2>
         <a class="how-go" href="/how">일하는 방식 →</a>
       </div>
-      <ul class="how-tags"><li>역할 분담</li><li>검수</li><li>데이터베이스</li><li>관제</li></ul>
     </section>
   </main>
 </Base>
@@ -120,12 +122,21 @@ const catLabel = Object.fromEntries(CATEGORIES.map(c => [c.id, c.label]));
   li[hidden] { display: none; }
 
   .how { padding-block: clamp(48px, 7vw, 96px) clamp(64px, 8vw, 112px); }
-  .how-line { width: 100%; height: 90px; overflow: visible; }
-  .how-line path { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 1600; stroke-dashoffset: 1600; transition: stroke-dashoffset 2.2s var(--ease-io); vector-effect: non-scaling-stroke; }
-  .how-line circle { fill: var(--bg); stroke: var(--accent); stroke-width: 1.5; opacity: 0; transition: opacity .6s 1.6s; vector-effect: non-scaling-stroke; }
-  .how-line.on path { stroke-dashoffset: 0; }
-  .how-line.on circle { opacity: 1; }
-  .how-row { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px; margin-top: 28px; }
+  /* 노선: 네 칸 가운데에 정거장, 정거장 사이를 잇는 선 위로 빛이 지나간다(4.8초 주기: 3.6초 이동 · 1.2초 쉼) */
+  .flow { --T: 4.8s; position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .flow::before { content: ''; position: absolute; left: 12.5%; right: 12.5%; top: 6px; height: 1px; background: var(--line); }
+  .flow::after { content: ''; position: absolute; top: 5px; left: 12.5%; width: 12%; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--accent)); filter: drop-shadow(0 0 6px var(--accent)); opacity: 0; }
+  .flow.on::after { animation: flow-run var(--T) linear infinite; }
+  @keyframes flow-run { 0% { left: 0.5%; opacity: 0; } 6% { opacity: 1; } 75% { left: 75.5%; opacity: 1; } 82%, 100% { left: 75.5%; opacity: 0; } }
+  .flow li { position: relative; display: grid; justify-items: center; text-align: center; gap: 6px; padding: 0 6px; }
+  .flow i { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--bg); box-sizing: border-box; transition: border-color 0.4s; }
+  .flow.on i { animation: flow-lit var(--T) linear infinite; animation-delay: calc(var(--i) * 1.2s); }
+  @keyframes flow-lit { 0% { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent); } 30% { background: var(--bg); box-shadow: 0 0 0 0 transparent; border-color: var(--accent); } 100% { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); } }
+  .flow b { margin-top: 8px; font-size: 15px; font-weight: 600; letter-spacing: -0.02em; }
+  .flow span { font-size: 12.5px; line-height: 1.5; color: var(--muted); word-break: keep-all; max-width: 12em; }
+  @media (prefers-reduced-motion: reduce) { .flow.on::after { animation: none; } .flow.on i { animation: none; border-color: var(--accent); } }
+  @media (max-width: 560px) { .flow b { font-size: 13px; } .flow span { font-size: 11px; } .flow li { padding: 0 2px; } }
+  .how-row { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px; margin-top: clamp(36px, 5vw, 56px); }
   .how-row h2 { font-size: clamp(24px, 3vw, 40px); max-width: 18em; }
   .how-go { font-size: 15px; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
   .how-go:hover { border-color: var(--accent); }
@@ -167,9 +178,9 @@ const catLabel = Object.fromEntries(CATEGORIES.map(c => [c.id, c.label]));
   const m = location.hash.match(/^#work-([a-z-]+)$/);
   if (m && chips.some(c => c.dataset.cat === m[1])) apply(m[1], false);
 
-  // 맛보기 선: 화면에 들어오면 그린다
-  const line = document.querySelector('[data-line]')!;
-  new IntersectionObserver(es => es.forEach(e => e.isIntersecting && line.classList.add('on')), { threshold: 0.4 }).observe(line);
+  // 노선: 화면에 있을 때만 빛을 돌린다
+  const flow = document.querySelector('[data-flow]')!;
+  new IntersectionObserver(es => es.forEach(e => flow.classList.toggle('on', e.isIntersecting)), { threshold: 0.3 }).observe(flow);
 
   // HOM-LIST-001: 포인터를 올리면 장면 모듈을 미리 불러온다
   document.querySelectorAll<HTMLAnchorElement>('[data-go="trading"]').forEach(a =>

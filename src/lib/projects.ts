@@ -42,3 +42,10 @@ export function nextProject(slug: string): Project {
   const i = list.findIndex(p => p.slug === slug);
   return list[(i + 1) % list.length];
 }
+
+/** 프로젝트 페이지 끝 '다른 작업': 홈 작업 목록과 같은 순서에서 앞·뒤 작업과 몇 번째인지 */
+export function neighbors(slug: string) {
+  const list = allProjects();
+  const i = list.findIndex(p => p.slug === slug), n = list.length;
+  return { prev: list[(i - 1 + n) % n], next: list[(i + 1) % n], index: i + 1, total: n };
+}
