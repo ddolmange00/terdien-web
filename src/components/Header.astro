@@ -1,8 +1,9 @@
 ---
+import Logo from './Logo.astro';
 // GLB-HDR-001 — 내리면 숨고 올리면 나타난다. 맨 위가 아니면 반투명 배경(본문과 겹침 방지).
 ---
 <header class="hdr" data-hdr style="view-transition-name: hdr">
-  <a class="mark" href="/" aria-label="TERDIEN 홈">TERDIEN</a>
+  <a class="mark" href="/" aria-label="TERDIEN 홈"><Logo kind="lockup" /></a>
   <nav aria-label="주요 메뉴">
     <a href="/#work">작업</a>
     <a href="/how">일하는 방식</a>
@@ -21,7 +22,8 @@
   .hdr.hide { transform: translateY(-100%); opacity: 0; }
   /* 맨 위가 아니면 배경을 깔아 본문 글자와 겹치지 않게 */
   .hdr.solid { background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 1px 0 color-mix(in srgb, var(--line) 70%, transparent); }
-  .mark { font-family: var(--mark); font-weight: 700; font-stretch: 125%; letter-spacing: 0.14em; font-size: 15px; }
+  .mark { display: inline-flex; font-size: 13px; color: var(--fg); }
+  .mark:hover { color: #fff; }
   nav { display: flex; gap: clamp(14px, 2.4vw, 28px); font-size: 14px; color: var(--muted); }
   nav a:hover { color: var(--fg); }
 </style>

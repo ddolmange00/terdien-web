@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Poster from '../components/Poster.astro';
+import Logo from '../components/Logo.astro';
 import { allProjects, CATEGORIES } from '../lib/projects';
 
 const projects = allProjects();
@@ -14,8 +15,8 @@ const catLabel = Object.fromEntries(CATEGORIES.map(c => [c.id, c.label]));
     <section class="hero" aria-label="소개">
       <canvas class="field" aria-hidden="true" data-field></canvas>
       <div class="wrap hero-in">
-        <h1 class="word" data-word>TERDIEN</h1>
-        <p class="lead">아이디어를 현실로.</p>
+        <h1 class="word" data-word><span class="sr">TERDIEN</span><Logo kind="wordmark" gradient="hero-metal" /></h1>
+        <div class="sub"><Logo kind="ko" class="ko" /><p class="lead">아이디어를 현실로.</p></div>
       </div>
       <a class="down" href="#work">작업 보기</a>
     </section>
@@ -85,15 +86,13 @@ const catLabel = Object.fromEntries(CATEGORIES.map(c => [c.id, c.label]));
   .hero { position: relative; min-height: 92svh; display: grid; align-items: end; padding-block: 120px 96px; overflow: hidden; }
   .field { position: absolute; inset: 0; width: 100%; height: 100%; }
   .hero-in { position: relative; }
-  .word {
-    font-family: var(--mark); font-weight: 700; font-stretch: 125%;
-    font-size: clamp(56px, 13vw, 210px); letter-spacing: 0.04em; line-height: 0.95;
-    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-    transition: transform 0.6s var(--ease-out);
-    background: linear-gradient(180deg, #f4f6f9 0%, #b9c3cf 55%, #7d8a99 100%);
-    -webkit-background-clip: text; background-clip: text; color: transparent;
-  }
-  .lead { margin-top: 18px; font-size: clamp(20px, 2.4vw, 30px); font-weight: 600; color: var(--muted); letter-spacing: -0.03em; }
+  /* 워드마크(직접 설계한 로고 도형, src/lib/logo.mjs) — 포인터 쪽으로 살짝 기운다 */
+  .word { margin: 0; height: clamp(44px, 10.4vw, 168px); transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.6s var(--ease-out); }
+  .word :global(.logo) { height: 100%; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .sub { display: flex; align-items: center; gap: clamp(14px, 2vw, 26px); margin-top: clamp(18px, 2.4vw, 30px); }
+  .sub :global(.ko) { height: clamp(18px, 2.1vw, 30px); color: var(--fg); }
+  .lead { margin: 0; font-size: clamp(20px, 2.4vw, 30px); font-weight: 600; color: var(--muted); letter-spacing: -0.03em; }
   .down { position: absolute; right: var(--gutter); bottom: 36px; font-size: 13px; color: var(--muted); }
   .down:hover { color: var(--fg); }
 

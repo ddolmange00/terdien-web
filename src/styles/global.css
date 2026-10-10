@@ -13,7 +13,6 @@
   --us: #c7b9e6;
   --coin: #e3d2b0;
   --sans: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
-  --mark: "Archivo", var(--sans);
   --mono: ui-monospace, "SFMono-Regular", Consolas, "D2Coding", monospace;
   --gutter: clamp(16px, 4vw, 48px);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);

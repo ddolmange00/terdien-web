@@ -10,7 +10,8 @@
     "capture": "node scripts/capture.mjs",
     "capture:posters": "node scripts/capture.mjs --posters",
     "check": "node scripts/check-seq.mjs",
-    "deploy": "astro build && node scripts/check-seq.mjs && npx wrangler@4.149.0 deploy"
+    "deploy": "astro build && node scripts/check-seq.mjs && npx wrangler@4.149.0 deploy",
+    "brand": "node scripts/build-brand.mjs"
   },
   "dependencies": {
     "astro": "7.3.4",
