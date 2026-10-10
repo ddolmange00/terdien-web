@@ -1,7 +1,7 @@
 ---
 // 장면 섹션(PRJ-SCN-001): 높이 = 비트 수 × 무대 높이, sticky 무대 안에 캔버스·장 문구·레일·건너뛰기.
 interface Chapter { id: string; rail: string; copy: string; first: number }
-interface Props { name: string; chapters: Chapter[]; notes?: string[]; summary?: { text: string; tags: string[] }; beats: number; title: string }
+interface Props { name: string; chapters: Chapter[]; notes?: string[]; summary?: { text: string; features: string[] }; beats: number; title: string }
 const { name, chapters, notes = [], summary, beats, title } = Astro.props;
 const endOf = (n: number) => (n + 1 < chapters.length ? chapters[n + 1].first : beats);
 ---
@@ -25,7 +25,8 @@ const endOf = (n: number) => (n + 1 < chapters.length ? chapters[n + 1].first : 
         <article class="sum" data-summary>
           <p class="eyebrow">한 줄 요약</p>
           <p class="sum-text">{summary.text}</p>
-          <ul class="sum-tags">{summary.tags.map(t => <li>{t}</li>)}</ul>
+          <ul class="sum-list">{summary.features.map(t => <li>{t}</li>)}</ul>
+          <p class="sum-more">그 밖에 여러 기능</p>
         </article>
       )}
     </div>
@@ -53,9 +54,13 @@ const endOf = (n: number) => (n + 1 < chapters.length ? chapters[n + 1].first : 
   .ch h2 { font-size: clamp(28px, 3vw, 44px); }
   .sum { position: absolute; left: 0; right: 0; top: 0; transform: translateY(calc(-50% + 16px)); opacity: 0; transition: opacity 0.8s var(--ease-out), transform 1s var(--ease-out); }
   .sum.on { opacity: 1; transform: translateY(-50%); }
-  .sum-text { font-size: clamp(22px, 2.2vw, 32px); font-weight: 700; line-height: 1.45; letter-spacing: -0.03em; color: var(--fg); margin: 0; word-break: keep-all; }
-  .sum-tags { list-style: none; margin: 22px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-  .sum-tags li { font-size: 13px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); background: color-mix(in srgb, var(--bg) 70%, transparent); }
+  .sum-text { font-size: clamp(24px, 2.4vw, 34px); font-weight: 700; line-height: 1.45; letter-spacing: -0.03em; color: var(--fg); margin: 0; word-break: keep-all; }
+  .sum-list { list-style: none; margin: 26px 0 0; padding: 0; display: grid; gap: 0; border-top: 1px solid var(--line); }
+  .sum-list li { position: relative; padding: 11px 0 11px 20px; border-bottom: 1px solid var(--line); font-size: 15px; line-height: 1.45; color: var(--fg); opacity: 0; transform: translateX(-8px); transition: opacity 0.6s var(--ease-out), transform 0.8s var(--ease-out); word-break: keep-all; }
+  .sum-list li::before { content: ''; position: absolute; left: 2px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--accent); }
+  .sum.on .sum-list li { opacity: 1; transform: none; }
+  .sum.on .sum-list li:nth-child(1) { transition-delay: 0.25s; } .sum.on .sum-list li:nth-child(2) { transition-delay: 0.35s; } .sum.on .sum-list li:nth-child(3) { transition-delay: 0.45s; } .sum.on .sum-list li:nth-child(4) { transition-delay: 0.55s; } .sum.on .sum-list li:nth-child(5) { transition-delay: 0.65s; }
+  .sum-more { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
   .notes { position: relative; margin-top: 18px; min-height: 5.4em; }
   .note { position: absolute; inset: 0 0 auto 0; margin: 0; font-size: 15px; line-height: 1.7; color: var(--muted); opacity: 0; transform: translateY(6px); transition: opacity 0.6s var(--ease-out), transform 0.8s var(--ease-out); }
   .note.on { opacity: 1; transform: none; }
@@ -94,9 +99,10 @@ const endOf = (n: number) => (n + 1 < chapters.length ? chapters[n + 1].first : 
     .notes { margin-top: 10px; min-height: 4.2em; }
     .sum { top: auto; bottom: 0; transform: translateY(16px); }
     .sum.on { transform: none; }
-    .sum-text { font-size: 19px; }
-    .sum-tags { margin-top: 12px; }
-    .sum-tags li { font-size: 11px; padding: 4px 9px; }
+    .sum-text { font-size: 18px; }
+    .sum-list { margin-top: 12px; }
+    .sum-list li { font-size: 12.5px; padding: 6px 0 6px 16px; }
+    .sum-more { margin-top: 6px; font-size: 11px; }
     .note { font-size: 13px; line-height: 1.6; }
     .rail { top: calc(64px + env(safe-area-inset-top, 0px)); bottom: auto; }
     .rail button { font-size: 11px; }

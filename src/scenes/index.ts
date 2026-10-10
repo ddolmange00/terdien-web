@@ -3,7 +3,7 @@
 import type { SceneModule } from '../lib/stage';
 
 export interface Chapter { id: string; rail: string; copy: string; first: number }
-export interface SceneMeta { chapters: Chapter[]; durations: number[]; notes?: string[]; summary?: { text: string; tags: string[] } }
+export interface SceneMeta { chapters: Chapter[]; durations: number[]; notes?: string[]; summary?: { text: string; features: string[] } }
 
 const metas = import.meta.glob<{ default: SceneMeta }>('./*.meta.ts', { eager: true });
 export const SCENE_META: Record<string, SceneMeta> = Object.fromEntries(
