@@ -185,7 +185,8 @@ export async function mountScroll(section: HTMLElement, mod: SceneModule, chapte
   let L = phoneLayout(stage, section);
   const layout = () => {
     L = phoneLayout(stage, section);
-    Object.assign(box.style, { left: `${L.x0}px`, top: `${L.top}px`, width: `${FW * L.s}px`, height: `${FH * L.s}px` });
+    // 실시간은 폭을 화면 전체로(장면이 상자 크기에 맞춰 다시 배치한다) — 높이만 띠 배치를 따른다. 양옆 검은 띠 없음
+    Object.assign(box.style, { left: '0px', top: `${L.top}px`, width: `${stage.clientWidth || innerWidth}px`, height: `${FH * L.s}px` });
     const t0 = Math.max(0, L.railB - 6);
     Object.assign(fadeT.style, { top: '0px', height: `${Math.round(L.bandT + 6)}px`, background: `linear-gradient(${bg} ${Math.round(t0)}px, transparent)` });
     Object.assign(fadeB.style, { top: `${Math.round(L.bandB - 34)}px`, bottom: '0px', background: `linear-gradient(transparent, ${bg} 42px)` });

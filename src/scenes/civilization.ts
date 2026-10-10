@@ -774,23 +774,26 @@ export function createScene(canvas: HTMLCanvasElement) {
       // 3a: 기술 나무 + 빛 조각
       const tA = sm(0, 0.18, p4) * (1 - sm(0, 0.25, p5));
       if (tA > 0) {
-        const pw = mobile ? 170 : 250, ph = mobile ? 120 : 168, px = V.x + V.w - pw - 6, py = V.y + 6;
+        // 칸은 여백·알약 크기로 계산(알약이 상자 밖으로 나가지 않게)
+        const pw = mobile ? 196 : 272, ph = mobile ? 134 : 178, px = V.x + V.w - pw - 6, py = V.y + 6;
+        const pad = mobile ? 12 : 16, titleH = mobile ? 30 : 36, pillW = mobile ? 70 : 98, pillH = mobile ? 18 : 20;
+        const colGap = pw - 2 * pad - 2 * pillW, rowStep = (ph - titleH - pad - pillH) / 2;
         g.globalAlpha = tA; g.fillStyle = 'rgba(9,13,19,.86)'; rr(px, py, pw, ph, 12); g.fill(); g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1; g.stroke();
-        g.fillStyle = MUTED; g.font = SANS(csz, 600); g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText('발견의 나무', px + 14, py + 12);
-        const nx = (t: { x: number; y: number }) => px + 22 + t.x * (pw * 0.52), ny = (t: { x: number; y: number }) => py + 44 + t.y * ((ph - 60) / 2);
+        g.fillStyle = MUTED; g.font = SANS(csz, 600); g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText('발견의 나무', px + pad, py + (mobile ? 10 : 13));
+        const nx = (t: { x: number; y: number }) => px + pad + t.x * (pillW + colGap), ny = (t: { x: number; y: number }) => py + titleH + t.y * rowStep;
         const fillOf = (id: string) => FILL[id] ? sm(FILL[id][0], FILL[id][1], techK) : 1;
-        TECH_EDGES.forEach(([a, b]) => { const Aa = TECH[a], Bn = TECH[b]; g.strokeStyle = alpha(FG, 0.18 + 0.4 * (fillOf(Bn.id) >= 1 ? 1 : 0)); g.lineWidth = 1.4; g.beginPath(); g.moveTo(nx(Aa) + 52, ny(Aa) + 9); g.lineTo(nx(Bn) - 4, ny(Bn) + 9); g.stroke(); });
+        TECH_EDGES.forEach(([a, b]) => { const Aa = TECH[a], Bn = TECH[b]; g.strokeStyle = alpha(FG, 0.18 + 0.4 * (fillOf(Bn.id) >= 1 ? 1 : 0)); g.lineWidth = 1.4; g.beginPath(); g.moveTo(nx(Aa) + pillW, ny(Aa) + pillH / 2); g.lineTo(nx(Bn), ny(Bn) + pillH / 2); g.stroke(); });
         TECH.forEach(t => {
-          const f = fillOf(t.id), on = f >= 1, x = nx(t), y = ny(t), w = mobile ? 66 : 92, h = 18;
-          g.fillStyle = '#141b24'; rr(x - 4, y, w, h, 9); g.fill();
-          g.fillStyle = alpha(ACC, on ? 0.95 : 0.55); rr(x - 4, y, w * f, h, 9); g.fill();
-          if (on && t.lit === 0) { g.save(); g.shadowColor = ACC; g.shadowBlur = 14; g.strokeStyle = ACC; rr(x - 4, y, w, h, 9); g.stroke(); g.restore(); }
-          g.fillStyle = on ? '#14110a' : FG; g.font = SANS(csz - 1, 700); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t.name, x - 4 + w / 2, y + h / 2 + 0.5);
+          const f = fillOf(t.id), on = f >= 1, x = nx(t), y = ny(t), w = pillW, h = pillH;
+          g.fillStyle = '#141b24'; rr(x, y, w, h, h / 2); g.fill();
+          if (f > 0.01) { g.fillStyle = alpha(ACC, on ? 0.95 : 0.55); rr(x, y, Math.max(h, w * f), h, h / 2); g.fill(); }
+          if (on && t.lit === 0) { g.save(); g.shadowColor = ACC; g.shadowBlur = 14; g.strokeStyle = ACC; rr(x, y, w, h, h / 2); g.stroke(); g.restore(); }
+          g.fillStyle = on ? '#14110a' : FG; g.font = SANS(csz - 1, 700); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t.name, x + w / 2, y + h / 2 + 0.5);
         });
         workers.forEach(({ w }, wi) => {
           const target = w.kind === 'forage' ? TECH[3] : wi === 2 ? TECH[4] : TECH[5];
           const range = FILL[target.id];
-          const from = P3(w.x, 1.4, w.z), to = [nx(target) + 40, ny(target) + 9];
+          const from = P3(w.x, 1.4, w.z), to = [nx(target) + pillW / 2, ny(target) + pillH / 2];
           for (let q = 0; q < 6; q++) {
             const t0 = range[0] - 0.06 + q * ((range[1] - range[0]) / 6), u = (techK - t0) / 0.16;
             if (u <= 0 || u >= 1) continue;
