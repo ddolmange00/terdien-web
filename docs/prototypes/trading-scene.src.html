@@ -1,0 +1,636 @@
+<title>TERDIEN 트레이딩 엔진</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,600..700&display=swap">
+<style>
+/*PRETENDARD*/
+/* Layout: one sticky full-height stage; canvas fills it; chapter copy pinned left (bottom on phones); five-step rail on the edge. Dark by choice: it is a night-shift engine room. */
+:root{
+  color-scheme: dark;
+  --bg:#0c1016;
+  --bg-2:#111721;
+  --line:#223042;
+  --fg:#e6ebf1;
+  --muted:#8796a8;
+  --accent:#e2b45c;   /* engine / signal */
+  --up:#f0605a;       /* 상승 — 국내 관례대로 빨강 */
+  --down:#4f8ef7;     /* 하락 — 파랑 */
+  --krx:#a7c4c2; --us:#c7b9e6; --coin:#e3d2b0;
+  --display:"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --body:var(--display);
+  --num:var(--display);            /* 숫자는 tnum 으로 자리 맞춤 */
+  --mark:"Archivo", var(--display); /* 워드마크 전용 */
+}
+html,body{background:var(--bg);color:var(--fg)}
+body{font-family:var(--body);-webkit-font-smoothing:antialiased;line-height:1.6}
+.n,.stats strong,.clock,.log b,.total b,.rail b,.ledger dd,.eyebrow b{font-feature-settings:"tnum"}
+*{box-sizing:border-box}
+
+.story{position:relative;height:calc(5 * 150vh);height:calc(5 * 150svh)}
+.stage{position:sticky;top:env(safe-area-inset-top,0px);height:100vh;height:calc(100svh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:hidden;background:var(--bg)}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
+
+.masthead{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:14px;padding:20px clamp(16px,4vw,48px);pointer-events:none;z-index:3}
+.brand{font-family:var(--mark);font-weight:700;font-stretch:118%;letter-spacing:.14em;font-size:15px}
+.brand-sub{color:var(--muted);font-size:13px}
+.chip{margin-left:auto;font-size:12px;color:var(--muted)}
+.chip::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-right:8px;vertical-align:1px}
+
+.copy{position:absolute;left:clamp(16px,4vw,48px);top:50%;width:min(34vw,420px);transform:translateY(-50%);z-index:2;pointer-events:none}
+.ch{position:absolute;left:0;right:0;top:0;transform:translateY(-50%);opacity:0;will-change:opacity,transform}
+.ch.first{opacity:1}
+.eyebrow{display:flex;align-items:baseline;gap:10px;font-size:13px;color:var(--muted);margin-bottom:18px}
+.eyebrow b{font-family:var(--num);font-weight:600;font-size:14px;color:var(--accent);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.ch h2{font-family:var(--display);font-weight:700;font-size:clamp(28px,3vw,44px);line-height:1.3;letter-spacing:-.035em;margin:0 0 16px;text-wrap:balance;word-break:keep-all}
+.ch p{margin:0 0 24px;color:var(--muted);font-size:16px;line-height:1.7;letter-spacing:-.01em;max-width:30em;word-break:keep-all}
+.readout{display:grid;gap:7px;font-size:13px;font-variant-numeric:tabular-nums;border-top:1px solid var(--line);padding-top:16px}
+.readout .n,.log b{font-family:var(--num);font-weight:500;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border-top:1px solid var(--line);padding-top:16px}
+.stats div{display:grid;gap:2px;min-width:0}
+.stats span{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.stats strong{font-family:var(--num);font-weight:600;font-size:24px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.stats strong small{font-size:12px;color:var(--muted);font-weight:400;margin-left:2px}
+.total{margin-top:12px;font-size:13px;color:var(--muted)}
+.total b{font-family:var(--num);font-weight:500;color:var(--accent);font-variant-numeric:tabular-nums}
+.clock{font-family:var(--num);font-weight:600;font-size:40px;letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:1}
+.row{display:flex;justify-content:space-between;gap:16px;color:var(--muted);transition:color .5s}
+.row span:last-child{color:var(--fg)}
+.row.lit{color:var(--fg)}
+.row.off{opacity:.35}
+.row .k{display:inline-flex;align-items:center;gap:8px}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.up{color:var(--up)!important}.down{color:var(--down)!important}.acc{color:var(--accent)!important}
+.log{display:grid;gap:6px;font-size:13px;font-variant-numeric:tabular-nums;border-top:1px solid var(--line);padding-top:16px;min-height:124px}
+.log b{color:var(--muted);margin-right:10px}
+.log div{color:var(--muted);opacity:0;transform:translateY(4px);transition:opacity .6s,transform .6s}
+.log div.on{opacity:1;transform:none}
+.log div em{font-style:normal;color:var(--fg)}
+
+.rail{position:absolute;left:clamp(16px,4vw,48px);right:clamp(16px,4vw,48px);bottom:26px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;z-index:3;list-style:none;margin:0;padding:0}
+.rail button{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:grid;gap:7px;padding-top:10px;font-size:12px;color:var(--muted);transition:color .4s}
+.rail button i{display:block;height:2px;border-radius:2px;background:var(--line);overflow:hidden;position:relative}
+.rail button i::after{content:"";position:absolute;inset:0;background:var(--accent);transform-origin:left;transform:scaleX(var(--fill,0))}
+.rail button span{display:flex;gap:8px;align-items:baseline;white-space:nowrap;overflow:hidden}
+.rail button b{font-family:var(--num);font-weight:500;font-variant-numeric:tabular-nums;color:var(--fg);opacity:.55;transition:opacity .4s}
+.rail button[aria-current="step"]{color:var(--fg)}
+.rail button[aria-current="step"] b{opacity:1;color:var(--accent)}
+.rail button:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:2px}
+
+.hint{position:absolute;right:clamp(16px,4vw,48px);top:50%;transform:translateY(-50%);writing-mode:vertical-rl;font-size:11px;letter-spacing:.2em;color:var(--muted);z-index:2;transition:opacity .6s;pointer-events:none}
+
+.closing{padding-block:clamp(72px,12vw,140px);padding-inline:clamp(16px,4vw,48px);border-top:1px solid var(--line);background:var(--bg)}
+.closing-inner{max-width:1080px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:end}
+.closing h3{font-family:var(--display);font-weight:700;font-size:clamp(32px,4.4vw,56px);line-height:1.2;letter-spacing:-.04em;margin:0;word-break:keep-all}
+.closing h3 small{display:block;font-family:var(--body);font-stretch:normal;font-weight:500;font-size:16px;letter-spacing:0;color:var(--muted);margin-top:14px}
+.ledger{display:grid;gap:0;margin:0}
+.ledger div{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+.ledger dt{color:var(--muted)}
+.ledger dd{margin:0;font-family:var(--num);font-variant-numeric:tabular-nums;text-align:right}
+.disclaimer{grid-column:1/-1;color:var(--muted);font-size:13px;margin:8px 0 0;max-width:70ch}
+
+@media (max-width:819px){
+  .copy{left:16px;right:16px;width:auto;top:auto;bottom:24px;transform:none;height:44%}
+  .ch{top:auto;bottom:0;transform:none}
+  .ch h2{font-size:22px;margin-bottom:8px}
+  .ch p{font-size:14px;margin-bottom:12px}
+  .ch h2{font-size:24px}
+  .readout,.log{font-size:12px}
+  .log{min-height:100px}
+  .stats strong{font-size:18px}
+  .clock{font-size:30px}
+  .rail{top:60px;bottom:auto}
+  .rail button{font-size:11px;padding-top:0}
+  .rail button b{display:none}
+  .hint{display:none}
+  .closing-inner{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  .log div,.row,.rail button i{transition:none}
+}
+</style>
+
+<section class="story" id="story" aria-label="트레이딩 엔진 다섯 장면">
+  <div class="stage" id="stage">
+    <canvas id="scene" aria-hidden="true"></canvas>
+
+    <header class="masthead">
+      <span class="brand">TERDIEN</span>
+      <span class="brand-sub">트레이딩 엔진</span>
+      <span class="chip">시연 데이터</span>
+    </header>
+
+    <div class="copy">
+      <article class="ch first" data-ch="0">
+        <div class="eyebrow"><b>08:30</b>수집</div>
+        <h2>세 시장 시세를<br>실시간으로 모읍니다</h2>
+        <p>한국거래소, 미국 증시, 코인 거래소 데이터를 초 단위로 받아 하나의 형식으로 맞춥니다.</p>
+        <div class="stats">
+          <div><span><i class="dot" style="background:var(--krx)"></i>국장</span><strong id="r-krx">1,840<small>/초</small></strong></div>
+          <div><span><i class="dot" style="background:var(--us)"></i>미장</span><strong id="r-us">2,310<small>/초</small></strong></div>
+          <div><span><i class="dot" style="background:var(--coin)"></i>코인</span><strong id="r-coin">5,120<small>/초</small></strong></div>
+        </div>
+        <p class="total">오늘 받은 체결 데이터 <b id="r-total">4,812,309</b>건</p>
+      </article>
+
+      <article class="ch" data-ch="1">
+        <div class="eyebrow"><b>08:50</b>스캔</div>
+        <h2>조건에 맞는 종목만<br>남깁니다</h2>
+        <p>거래대금, 추세, 거래량, 섹터 강도를 차례로 확인하고 통과한 종목에 점수를 매겨 A·B·C로 나눕니다.</p>
+        <div class="readout" id="filters"></div>
+      </article>
+
+      <article class="ch" data-ch="2">
+        <div class="eyebrow"><b>09:05</b>섹터</div>
+        <h2>자금이 몰리는 섹터를<br>찾습니다</h2>
+        <p>섹터별 상대강도(RS)를 비교해 돈이 빠지는 곳과 들어오는 곳을 구분합니다.</p>
+        <div class="readout" id="sectors"></div>
+      </article>
+
+      <article class="ch" data-ch="3">
+        <div class="eyebrow"><b>10:41</b>매매</div>
+        <h2>정해 둔 자리에서<br>사고팝니다</h2>
+        <p>저항선을 돌파하면 매수하고, 손절가와 목표가를 함께 걸어 둡니다.</p>
+        <div class="log" id="log"></div>
+      </article>
+
+      <article class="ch" data-ch="4">
+        <div class="eyebrow"><b>24h</b>연속</div>
+        <h2>시장이 바뀌어도<br>쉬지 않습니다</h2>
+        <p>국장이 끝나면 미장을, 그 사이 시간에는 코인 시장을 봅니다.</p>
+        <div class="readout">
+          <div class="row lit"><span class="clock" id="r-clock">09:00</span><span>KST</span></div>
+          <div class="row lit"><span>열린 시장</span><span id="r-open">국장 · 코인</span></div>
+        </div>
+      </article>
+    </div>
+
+    <ol class="rail" id="rail" aria-label="장면 이동">
+      <li><button type="button" data-go="0" aria-current="step"><i></i><span><b>08:30</b>수집</span></button></li>
+      <li><button type="button" data-go="1"><i></i><span><b>08:50</b>스캔</span></button></li>
+      <li><button type="button" data-go="2"><i></i><span><b>09:05</b>섹터</span></button></li>
+      <li><button type="button" data-go="3"><i></i><span><b>10:41</b>매매</span></button></li>
+      <li><button type="button" data-go="4"><i></i><span><b>24h</b>연속</span></button></li>
+    </ol>
+
+    <div class="hint" id="hint">스크롤</div>
+  </div>
+</section>
+
+<section class="closing">
+  <div class="closing-inner">
+    <h3>트레이딩 엔진<small>국장·미장·코인 자동매매 시스템 · 2026년 5월부터 개발</small></h3>
+    <dl class="ledger">
+      <div><dt>개발 시작</dt><dd>2026년 5월</dd></div>
+      <div><dt>커밋</dt><dd>4,447회 (주식 2,856 · 코인 1,591)</dd></div>
+      <div><dt>대상 시장</dt><dd>국장 · 미장 · 코인</dd></div>
+    </dl>
+    <p class="disclaimer">화면의 시세, 종목, 섹터, 체결 내역은 시연용 데이터이며 실제 거래 기록이나 수익률이 아닙니다.</p>
+  </div>
+</section>
+
+<script>
+(() => {
+  "use strict";
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const TAU = Math.PI * 2;
+  const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+  const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  const fmt = n => Math.round(n).toLocaleString("ko-KR");
+  function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+  const canvas = document.getElementById("scene");
+  const ctx = canvas.getContext("2d");
+  const stage = document.getElementById("stage");
+  const story = document.getElementById("story");
+
+  /* ---------- palette (mirrors CSS tokens) ---------- */
+  const css = getComputedStyle(document.documentElement);
+  const hex = v => { const h = css.getPropertyValue(v).trim().replace("#", ""); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; };
+  // 0 국장 · 1 미장 · 2 코인 · 3 엔진(accent) · 4 상승 · 5 하락 · 6 탈락 · 7 기본
+  const RGB = [hex("--krx"), hex("--us"), hex("--coin"), hex("--accent"), hex("--up"), hex("--down"), [58, 71, 90], hex("--fg")];
+  const STY = RGB.map(c => Array.from({ length: 21 }, (_, a) => `rgba(${c[0]},${c[1]},${c[2]},${a / 20})`));
+  const BG = hex("--bg");
+  const rgba = (k, a) => STY[k][Math.round(clamp(a, 0, 1) * 20)];
+
+  /* ---------- particles ---------- */
+  const N = 2400;
+  const R = rng(20261010);
+  const stream = new Uint8Array(N), phase = new Float32Array(N), speed = new Float32Array(N);
+  const jit = new Float32Array(N), jit2 = new Float32Array(N), stag = new Float32Array(N), ufrac = new Float32Array(N);
+  const failAt = new Uint8Array(N), grade = new Int8Array(N).fill(-1), gradeRank = new Int16Array(N);
+  const h0 = new Uint8Array(N), h1 = new Uint8Array(N), moveDelay = new Float32Array(N).fill(-1);
+  const perm = new Uint16Array(N);
+  const PASS = [.45, .42, .46, .52];
+  for (let i = 0; i < N; i++) {
+    const r = R(); stream[i] = r < .4 ? 0 : r < .75 ? 1 : 2;
+    phase[i] = R(); speed[i] = .05 + .09 * R(); jit[i] = R(); jit2[i] = R(); stag[i] = R();
+    ufrac[i] = (i * 0.6180339887) % 1;
+    let f = 4; for (let k = 0; k < 4; k++) if (R() > PASS[k]) { f = k; break; }
+    failAt[i] = f; perm[i] = i;
+  }
+  for (let i = N - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = perm[i]; perm[i] = perm[j]; perm[j] = t; }
+
+  // scan: counts after each filter, then grade survivors by score
+  const after = [N, 0, 0, 0, 0];
+  for (let k = 0; k < 4; k++) { let c = 0; for (let i = 0; i < N; i++) if (failAt[i] > k) c++; after[k + 1] = c; }
+  const surv = []; for (let i = 0; i < N; i++) if (failAt[i] === 4) surv.push([i, R()]);
+  surv.sort((a, b) => b[1] - a[1]);
+  const gradeCount = [0, 0, 0];
+  surv.forEach(([i], n) => { const g = n < surv.length * .2 ? 0 : n < surv.length * .55 ? 1 : 2; grade[i] = g; gradeRank[i] = gradeCount[g]++; });
+
+  // sectors: capital share before → after the rotation
+  const SECT = [
+    { n: "반도체", s0: .16, s1: .19 }, { n: "조선", s0: .08, s1: .16 }, { n: "방산", s0: .07, s1: .13 }, { n: "2차전지", s0: .19, s1: .09 },
+    { n: "인터넷", s0: .14, s1: .08 }, { n: "바이오", s0: .12, s1: .11 }, { n: "자동차", s0: .12, s1: .12 }, { n: "금융", s0: .12, s1: .12 },
+  ];
+  {
+    const c0 = SECT.map(s => Math.round(N * s.s0)), c1 = SECT.map(s => Math.round(N * s.s1));
+    c0[0] += N - c0.reduce((a, b) => a + b, 0); c1[0] += N - c1.reduce((a, b) => a + b, 0);
+    let p = 0; const members = SECT.map(() => []);
+    for (let k = 0; k < SECT.length; k++) for (let n = 0; n < c0[k]; n++) { const i = perm[p++]; h0[i] = k; h1[i] = k; members[k].push(i); }
+    const pool = [];
+    for (let k = 0; k < SECT.length; k++) while (members[k].length > c1[k]) pool.push(members[k].pop());
+    for (let k = 0; k < SECT.length; k++) { let need = c1[k] - members[k].length; while (need-- > 0 && pool.length) { const i = pool.pop(); h1[i] = k; moveDelay[i] = .12 + .55 * R(); } }
+  }
+  const trend = SECT.map(s => s.s1 - s.s0 > .02 ? 4 : s.s1 - s.s0 < -.02 ? 5 : 7);
+
+  // candles: box range → breakout → trend → pullback
+  const CANDLES = 64, ENTRY = 38, EXIT = 54;
+  const C = [];
+  { const r = rng(77); let p = 100.4;
+    for (let k = 0; k < CANDLES; k++) {
+      const o = p; let c;
+      if (k < ENTRY) c = clamp(100 + (r() - .5) * 4.2, 97.9, 102.6);
+      else if (k === ENTRY) c = o + 4.4;
+      else if (k <= EXIT) c = o + .55 + (r() - .42) * 1.5;
+      else c = o - .5 + (r() - .5) * 1.3;
+      let hi = Math.max(o, c) + r() * .9, lo = Math.min(o, c) - r() * .9;
+      if (k < ENTRY) hi = Math.min(hi, 103);
+      C.push({ o, h: hi, l: lo, c }); p = c;
+    }
+  }
+  const RES = 103.0, STOP = 99.0, ENTRY_PX = C[ENTRY].c, EXIT_PX = C[EXIT].c;
+  const PMIN = Math.min(...C.map(c => c.l)) - 1.2, PMAX = Math.max(...C.map(c => c.h)) + 1.2;
+
+  /* ---------- geometry (recomputed on resize) ---------- */
+  let W = 0, H = 0, DPR = 1, mobile = false;
+  const V = { x: 0, y: 0, w: 0, h: 0 };
+  const gx = new Float32Array(N), gy = new Float32Array(N);
+  let colX = [0, 0, 0], colBase = 0, cellB = 5, perRow = 5, gridBox = { x: 0, y: 0, w: 0, h: 0 };
+  const NX = new Float32Array(8), NY = new Float32Array(8); let VCx = 0, VCy = 0, baseR = 20;
+  const CR = { x: 0, y: 0, w: 0, h: 0 }; const PX = new Float32Array(CANDLES), PY = new Float32Array(CANDLES);
+  let DCx = 0, DCy = 0, DR = 100;
+  const xOf = k => CR.x + (k + .5) * CR.w / CANDLES;
+  const yOf = v => CR.y + (1 - (v - PMIN) / (PMAX - PMIN)) * CR.h;
+
+  function resize() {
+    const r = stage.getBoundingClientRect();
+    W = r.width; H = r.height; DPR = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    mobile = W < 820;
+    if (mobile) { V.x = 16; V.y = H * .17; V.w = W - 32; V.h = H * .38; }
+    else { V.x = W * .38; V.y = H * .12; V.w = W * .54; V.h = H * .76; }
+    // scan grid
+    const gw = V.w * (mobile ? .66 : .68), gh = V.h * .92;
+    const cols = Math.max(10, Math.round(Math.sqrt(N * gw / gh))), rows = Math.ceil(N / cols);
+    const cell = Math.min(gw / cols, gh / rows);
+    gridBox = { x: V.x + (gw - cols * cell) / 2, y: V.y + (V.h - rows * cell) / 2, w: cols * cell, h: rows * cell };
+    for (let i = 0; i < N; i++) { const p = perm[i]; gx[i] = gridBox.x + (p % cols + .5) * cell; gy[i] = gridBox.y + (Math.floor(p / cols) + .5) * cell; }
+    perRow = mobile ? 4 : 5; cellB = Math.max(4.2, Math.min(7, cell * 1.25));
+    const colW = perRow * cellB, gap = (V.w * .3 - 3 * colW) / 2;
+    colX = [0, 1, 2].map(g => V.x + V.w * .7 + g * (colW + Math.max(6, gap)));
+    colBase = V.y + V.h * .86;
+    // sector ring
+    VCx = V.x + V.w / 2; VCy = V.y + V.h / 2; baseR = Math.min(V.w, V.h) * (mobile ? .07 : .062);
+    const rx = V.w * .38, ry = V.h * .36;
+    for (let k = 0; k < 8; k++) { const a = k / 8 * TAU - Math.PI / 2; NX[k] = VCx + Math.cos(a) * rx; NY[k] = VCy + Math.sin(a) * ry; }
+    // chart
+    CR.x = V.x; CR.y = V.y + V.h * .06; CR.w = V.w * (mobile ? .86 : .9); CR.h = V.h * .84;
+    for (let k = 0; k < CANDLES; k++) { PX[k] = xOf(k); PY[k] = yOf(C[k].c); }
+    // dial
+    DCx = V.x + V.w / 2; DCy = V.y + V.h / 2; DR = Math.min(V.w, V.h) * .4;
+  }
+
+  /* ---------- per-chapter layouts: write X, Y, A (alpha), K (color), S (size) ---------- */
+  let X = 0, Y = 0, A = 0, K = 0, S = 1.6;
+  const nodeRc = new Float32Array(8), strengthC = new Float32Array(8);
+
+  function L0(i, t, time) { // 수집
+    const cx = V.x + V.w * .72, cy = V.y + V.h * .5, coreR = Math.min(V.w, V.h) * .13;
+    if (i % 4 === 0) {
+      const a = phase[i] * TAU + time * (.2 + .45 * jit[i]) * (i % 8 === 0 ? 1 : -1);
+      const r = coreR * (.12 + .88 * Math.sqrt(jit2[i]));
+      X = cx + Math.cos(a) * r; Y = cy + Math.sin(a) * r * .92; A = .5 + .5 * jit[i]; K = 3; S = 2; return;
+    }
+    const s = stream[i];
+    const sx = V.x + V.w * .02, sy = V.y + V.h * (.2 + .3 * s);
+    const u = (phase[i] + time * speed[i]) % 1;
+    const ea = phase[i] * TAU * 3, ex = cx + Math.cos(ea) * coreR * .95, ey = cy + Math.sin(ea) * coreR * .95;
+    const c1x = V.x + V.w * .42, c1y = sy + (jit[i] - .5) * V.h * .07, iu = 1 - u;
+    X = iu * iu * sx + 2 * iu * u * c1x + u * u * ex; Y = iu * iu * sy + 2 * iu * u * c1y + u * u * ey;
+    A = Math.min(1, u * 8) * (1 - Math.pow(u, 6)) * .85; K = s; S = 1.6;
+  }
+
+  const FT = [.1, .25, .4, .55];
+  function L1(i, t) { // 스캔·등급
+    let x = gx[i], y = gy[i]; K = stream[i]; A = .7; S = 1.6;
+    const f = failAt[i];
+    if (f < 4) { const d = smooth(FT[f], FT[f] + .07, t); A = .7 - .6 * d; y += d * 5; if (d > .5) K = 6; }
+    else {
+      A = .7 + .3 * smooth(FT[3], FT[3] + .07, t);
+      const g = grade[i], m = ease(clamp((t - .68 - stag[i] * .1) / .18, 0, 1));
+      if (m > 0) {
+        const tx = colX[g] + (gradeRank[i] % perRow + .5) * cellB, ty = colBase - Math.floor(gradeRank[i] / perRow) * cellB;
+        x = lerp(x, tx, m); y = lerp(y, ty, m); S = 1.6 + m * .9;
+        if (m > .5) K = g === 0 ? 3 : g === 1 ? 7 : 0;
+      }
+    }
+    X = x; Y = y;
+  }
+
+  function orbit(k, i, time) {
+    const a = phase[i] * TAU + time * .12 * (.6 + jit[i]), rr = nodeRc[k] * (.18 + .82 * Math.sqrt(jit2[i]));
+    X = NX[k] + Math.cos(a) * rr; Y = NY[k] + Math.sin(a) * rr;
+  }
+  function L2(i, t, time) { // 섹터 흐름
+    S = 1.6;
+    const d = moveDelay[i];
+    const m = d < 0 ? 0 : ease(clamp((t - d) / .22, 0, 1));
+    if (m <= 0 || m >= 1) { const k = m >= 1 ? h1[i] : h0[i]; orbit(k, i, time); K = trend[k]; A = .55 + .25 * jit2[i]; return; }
+    orbit(h0[i], i, time); const ax = X, ay = Y; orbit(h1[i], i, time); const bx = X, by = Y;
+    const cx = ((ax + bx) / 2 + VCx) / 2, cy = ((ay + by) / 2 + VCy) / 2, iu = 1 - m;
+    X = iu * iu * ax + 2 * iu * m * cx + m * m * bx; Y = iu * iu * ay + 2 * iu * m * cy + m * m * by;
+    K = 3; A = .95; S = 2;
+  }
+
+  const revealOf = t => clamp(t / .9, 0, 1) * (CANDLES - 1);
+  function linePt(fk) { const k0 = Math.min(CANDLES - 2, Math.floor(fk)), f = fk - k0; X = lerp(PX[k0], PX[k0 + 1], f); Y = lerp(PY[k0], PY[k0 + 1], f); }
+  function L3(i, t, time) { // 자동매매
+    const rev = revealOf(t), fk = ufrac[i] * (CANDLES - 1);
+    if (fk <= rev) { linePt(fk); Y += (jit[i] - .5) * 7; A = .3 + .35 * jit2[i]; K = fk >= ENTRY && fk <= EXIT ? 4 : 7; S = 1.5; }
+    else { linePt(rev); const a = phase[i] * TAU + time * .8, rr = 4 + 40 * jit2[i] * jit2[i]; X += Math.cos(a) * rr; Y += Math.sin(a) * rr; A = .35 + .6 * (1 - jit2[i]); K = 3; S = 1.7; }
+  }
+
+  const hourAng = h => h / 24 * TAU - Math.PI / 2;
+  const handHour = t => (9 + t * 24) % 24;
+  function L4(i, t) { // 24시간
+    const s = stream[i]; let h, r;
+    if (s === 0) { h = 9 + phase[i] * 6.5; r = DR * (1 + (jit[i] - .5) * .09); }
+    else if (s === 1) { h = (22.5 + phase[i] * 6.5) % 24; r = DR * (1 + (jit[i] - .5) * .09); }
+    else { h = phase[i] * 24; r = DR * .74 * (1 + (jit[i] - .5) * .07); }
+    const a = hourAng(h); X = DCx + Math.cos(a) * r; Y = DCy + Math.sin(a) * r;
+    let dh = Math.abs(h - handHour(t)); dh = Math.min(dh, 24 - dh);
+    const glow = 1 - smooth(0, 1.4, dh);
+    A = .32 + .68 * glow; K = s; S = 1.6 + glow * 1.1;
+  }
+  const LAY = [L0, L1, L2, L3, L4];
+
+  /* ---------- per-chapter furniture ---------- */
+  function text(str, x, y, font, color, align = "left", base = "alphabetic") { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = base; ctx.fillText(str, x, y); }
+  const PF = '"Pretendard Variable", Pretendard, "Malgun Gothic", system-ui, sans-serif';
+  const MONO = s => `500 ${s}px ${PF}`;   // 숫자·라벨
+  const SANS = (s, w = 500) => `${w} ${s}px ${PF}`;
+  const DISP = (s, w = 600) => `${w} ${s}px ${PF}`;
+
+  function F0(al) {
+    const names = [["국장", "KRX"], ["미장", "NYSE · NASDAQ"], ["코인", "BTC · ETH"]];
+    for (let s = 0; s < 3; s++) {
+      const sx = V.x + V.w * .02, sy = V.y + V.h * (.2 + .3 * s);
+      ctx.fillStyle = rgba(s, al); ctx.beginPath(); ctx.arc(sx, sy, 3.5, 0, TAU); ctx.fill();
+      text(names[s][0], sx, sy - 14, SANS(13, 600), rgba(7, al));
+      text(names[s][1], sx + 34, sy - 14, MONO(10.5), rgba(s, al * .8));
+    }
+    const cx = V.x + V.w * .72, cy = V.y + V.h * .5, coreR = Math.min(V.w, V.h) * .13;
+    ctx.strokeStyle = rgba(3, al * .35); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, coreR * 1.25, 0, TAU); ctx.stroke();
+    text("TERDIEN", cx, cy + coreR * 1.25 + 22, `700 11px "Archivo", ${PF}`, rgba(3, al), "center");
+  }
+  function F1(al, t) {
+    text(`전체 ${fmt(N)}종목`, gridBox.x, gridBox.y - 12, MONO(11), rgba(7, al * .75));
+    const ca = al * smooth(.6, .72, t);
+    if (ca > .01) {
+      const lab = ["A", "B", "C"], col = [3, 7, 0];
+      for (let g = 0; g < 3; g++) {
+        const x = colX[g] + perRow * cellB / 2;
+        text(lab[g], x, colBase + 30, DISP(20, 700), rgba(col[g], ca), "center");
+        text(String(gradeCount[g]), x, colBase + 46, MONO(10.5), rgba(7, ca * .7), "center");
+      }
+    }
+  }
+  function F2(al) {
+    for (let k = 0; k < 8; k++) {
+      const tr = trend[k], r = nodeRc[k] * 1.15;
+      ctx.strokeStyle = rgba(tr === 7 ? 6 : tr, al * (tr === 7 ? .9 : .7)); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(NX[k], NY[k], r, 0, TAU); ctx.stroke();
+      const below = NY[k] >= VCy - 1, ty = below ? NY[k] + r + 18 : NY[k] - r - 22;
+      text(SECT[k].n, NX[k], ty, SANS(mobile ? 11 : 12.5, 600), rgba(7, al), "center");
+      const rs = strengthC[k] / .125, arrow = tr === 4 ? " ▲" : tr === 5 ? " ▼" : "";
+      text(`RS ${rs.toFixed(2)}${arrow}`, NX[k], ty + 14, MONO(10), rgba(tr === 7 ? 7 : tr, al * (tr === 7 ? .6 : 1)), "center");
+    }
+  }
+  function F3(al, t) {
+    const rev = revealOf(t);
+    // price grid
+    ctx.lineWidth = 1;
+    for (let v = Math.ceil(PMIN / 4) * 4; v <= PMAX; v += 4) {
+      const y = Math.round(yOf(v)) + .5;
+      ctx.strokeStyle = `rgba(34,48,66,${al})`; ctx.beginPath(); ctx.moveTo(CR.x, y); ctx.lineTo(CR.x + CR.w, y); ctx.stroke();
+      text(v.toFixed(1), CR.x + CR.w + 8, y, MONO(10), rgba(7, al * .5), "left", "middle");
+    }
+    // resistance
+    const ry = Math.round(yOf(RES)) + .5, rEnd = xOf(Math.min(rev, ENTRY));
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = rgba(7, al * .45); ctx.beginPath(); ctx.moveTo(CR.x, ry); ctx.lineTo(rEnd, ry); ctx.stroke(); ctx.setLineDash([]);
+    text(`저항선 ${RES.toFixed(1)}`, CR.x + 4, ry - 7, MONO(10), rgba(7, al * .6));
+    // candles
+    const cw = Math.max(2, CR.w / CANDLES * .58);
+    for (let k = 0; k <= Math.min(CANDLES - 1, Math.floor(rev)); k++) {
+      const c = C[k], up = c.c >= c.o, x = xOf(k), col = up ? 4 : 5;
+      ctx.strokeStyle = rgba(col, al * .75); ctx.beginPath(); ctx.moveTo(Math.round(x) + .5, yOf(c.h)); ctx.lineTo(Math.round(x) + .5, yOf(c.l)); ctx.stroke();
+      const y1 = yOf(Math.max(c.o, c.c)), y2 = yOf(Math.min(c.o, c.c));
+      ctx.fillStyle = rgba(col, al * (up ? .85 : .7)); ctx.fillRect(x - cw / 2, y1, cw, Math.max(1, y2 - y1));
+    }
+    // entry, stop, target, exit
+    if (rev >= ENTRY) {
+      const a2 = al * smooth(ENTRY, ENTRY + 1.5, rev), ex = xOf(ENTRY), endX = xOf(Math.min(rev, EXIT));
+      const sy = yOf(STOP), ty = yOf(EXIT_PX);
+      ctx.setLineDash([3, 5]); ctx.strokeStyle = rgba(5, a2 * .8); ctx.beginPath(); ctx.moveTo(ex, sy); ctx.lineTo(endX, sy); ctx.stroke();
+      ctx.strokeStyle = rgba(4, a2 * .8); ctx.beginPath(); ctx.moveTo(ex, ty); ctx.lineTo(endX, ty); ctx.stroke(); ctx.setLineDash([]);
+      text(`손절가 ${STOP.toFixed(1)}`, endX + 6, sy, MONO(10), rgba(5, a2), "left", "middle");
+      text(`목표가 ${EXIT_PX.toFixed(1)}`, endX + 6, ty, MONO(10), rgba(4, a2), "left", "middle");
+      const ey = yOf(ENTRY_PX), mx = ex - cw - 4;
+      ctx.fillStyle = rgba(3, a2); ctx.beginPath(); ctx.moveTo(mx + 2, ey); ctx.lineTo(mx - 6, ey - 5); ctx.lineTo(mx - 6, ey + 5); ctx.closePath(); ctx.fill();
+      text(`매수 ${ENTRY_PX.toFixed(1)}`, mx - 12, ey, MONO(10.5), rgba(3, a2), "right", "middle");
+    }
+    if (rev >= EXIT) {
+      const a3 = al * smooth(EXIT, EXIT + 1.5, rev), x = xOf(EXIT), y = yOf(C[EXIT].h) - 10;
+      ctx.fillStyle = rgba(3, a3); ctx.beginPath(); ctx.moveTo(x, y + 7); ctx.lineTo(x - 5, y - 2); ctx.lineTo(x + 5, y - 2); ctx.closePath(); ctx.fill();
+      text("매도", x, y - 9, MONO(10.5), rgba(3, a3), "center");
+    }
+    // crosshair
+    if (pointer.on && pointer.x > CR.x && pointer.x < CR.x + CR.w && pointer.y > CR.y && pointer.y < CR.y + CR.h) {
+      ctx.strokeStyle = rgba(7, al * .35); ctx.beginPath();
+      ctx.moveTo(Math.round(pointer.x) + .5, CR.y); ctx.lineTo(Math.round(pointer.x) + .5, CR.y + CR.h);
+      ctx.moveTo(CR.x, Math.round(pointer.y) + .5); ctx.lineTo(CR.x + CR.w, Math.round(pointer.y) + .5); ctx.stroke();
+      const v = PMIN + (1 - (pointer.y - CR.y) / CR.h) * (PMAX - PMIN);
+      ctx.fillStyle = rgba(3, al); ctx.fillRect(CR.x + CR.w + 2, pointer.y - 9, 46, 18);
+      text(v.toFixed(1), CR.x + CR.w + 25, pointer.y, MONO(10.5), `rgba(${BG.join(",")},${al})`, "center", "middle");
+    }
+  }
+  function arc(h1, h2, r, col, a, w) {
+    let a1 = hourAng(h1), a2 = hourAng(h2); if (a2 < a1) a2 += TAU;
+    ctx.strokeStyle = rgba(col, a); ctx.lineWidth = w; ctx.beginPath(); ctx.arc(DCx, DCy, r, a1, a2); ctx.stroke(); ctx.lineWidth = 1;
+  }
+  function F4(al, t) {
+    ctx.strokeStyle = rgba(6, al); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(DCx, DCy, DR * 1.14, 0, TAU); ctx.stroke();
+    for (let h = 0; h < 24; h++) {
+      const a = hourAng(h), r1 = DR * 1.14, r2 = r1 + (h % 3 === 0 ? 8 : 4);
+      ctx.strokeStyle = rgba(7, al * (h % 3 === 0 ? .55 : .25)); ctx.beginPath();
+      ctx.moveTo(DCx + Math.cos(a) * r1, DCy + Math.sin(a) * r1); ctx.lineTo(DCx + Math.cos(a) * r2, DCy + Math.sin(a) * r2); ctx.stroke();
+      if (h % 3 === 0) text(String(h).padStart(2, "0"), DCx + Math.cos(a) * (r2 + 13), DCy + Math.sin(a) * (r2 + 13), MONO(10), rgba(7, al * .55), "center", "middle");
+    }
+    arc(9, 15.5, DR * 1.08, 0, al * .5, 2); arc(22.5, 5, DR * 1.08, 1, al * .5, 2); arc(0, 24, DR * .66, 2, al * .3, 1.5);
+    const lab = (h, r, s, col) => { const a = hourAng(h); text(s, DCx + Math.cos(a) * r, DCy + Math.sin(a) * r, MONO(10), rgba(col, al), "center", "middle"); };
+    if (!mobile) { lab(12.25, DR * 1.34, "국장 09:00–15:30", 0); lab(1.75, DR * 1.34, "미장 22:30–05:00", 1); }
+    lab(18, DR * .48, "코인 24시간", 2);
+    const hh = handHour(t), a = hourAng(hh);
+    ctx.strokeStyle = rgba(3, al); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(DCx + Math.cos(a) * DR * .36, DCy + Math.sin(a) * DR * .36); ctx.lineTo(DCx + Math.cos(a) * DR * 1.2, DCy + Math.sin(a) * DR * 1.2); ctx.stroke(); ctx.lineWidth = 1;
+    ctx.fillStyle = rgba(3, al); ctx.beginPath(); ctx.arc(DCx + Math.cos(a) * DR * 1.2, DCy + Math.sin(a) * DR * 1.2, 3, 0, TAU); ctx.fill();
+    text(clock(hh), DCx, DCy - 6, DISP(mobile ? 22 : 30, 600), rgba(7, al), "center", "middle");
+    text("KST", DCx, DCy + 18, MONO(10), rgba(7, al * .6), "center", "middle");
+  }
+  const FURN = [F0, F1, F2, F3, F4];
+  function clock(h) { const m = Math.floor((h % 1) * 60 / 10) * 10; return `${String(Math.floor(h)).padStart(2, "0")}:${String(m).padStart(2, "0")}`; }
+  function openMarkets(h) { const o = []; if (h >= 9 && h < 15.5) o.push("국장"); if (h >= 22.5 || h < 5) o.push("미장"); o.push("코인"); return o.join(" · "); }
+
+  /* ---------- DOM readouts ---------- */
+  const $ = id => document.getElementById(id);
+  const filtersEl = $("filters");
+  const FNAMES = ["거래대금", "추세", "거래량 급증", "섹터 강도"];
+  filtersEl.innerHTML = `<div class="row lit"><span>전체 종목</span><span class="n">${fmt(N)}</span></div>` +
+    FNAMES.map((n, k) => `<div class="row off" data-f="${k}"><span>${n}</span><span class="n">${fmt(after[k + 1])}</span></div>`).join("") +
+    `<div class="row off" data-f="4"><span>등급</span><span><b class="acc">A ${gradeCount[0]}</b> · B ${gradeCount[1]} · C ${gradeCount[2]}</span></div>`;
+  const fRows = [...filtersEl.querySelectorAll("[data-f]")];
+  const sectorsEl = $("sectors");
+  const SHOW = [1, 2, 0, 3, 4];
+  sectorsEl.innerHTML = SHOW.map(k => `<div class="row lit"><span>${SECT[k].n}</span><span data-s="${k}" class="n ${trend[k] === 4 ? "up" : "down"}"></span></div>`).join("");
+  const sCells = [...sectorsEl.querySelectorAll("[data-s]")];
+  const LOG = [
+    [0, `<b>09:00</b>관심종목 <em>${gradeCount[0] + gradeCount[1]}개</em> 감시`],
+    [30, `<b>10:12</b>저항선 <em>${RES.toFixed(1)}</em> 근접`],
+    [ENTRY, `<b>10:41</b>돌파 확인, <em class="acc">매수 ${ENTRY_PX.toFixed(1)}</em>`],
+    [ENTRY + 1, `<b>10:41</b>손절가 <em class="down">${STOP.toFixed(1)}</em> · 목표가 <em class="up">${EXIT_PX.toFixed(1)}</em>`],
+    [EXIT, `<b>13:02</b>목표가 도달, <em class="acc">매도 ${EXIT_PX.toFixed(1)}</em>`],
+  ];
+  const logEl = $("log"); logEl.innerHTML = LOG.map(l => `<div>${l[1]}</div>`).join("");
+  const logRows = [...logEl.children];
+  const chs = [...document.querySelectorAll(".ch")];
+  const railBtns = [...document.querySelectorAll("#rail button")];
+  const hint = $("hint");
+
+  /* ---------- scroll → progress ---------- */
+  const CH = 5, HOLD = .8;
+  let target = 0, p = 0;
+  function readScroll() {
+    const total = story.offsetHeight - stage.offsetHeight;
+    const top = story.getBoundingClientRect().top;
+    target = clamp(-top / Math.max(1, total), 0, 1) * CH;
+  }
+  railBtns.forEach(b => b.addEventListener("click", () => {
+    const c = +b.dataset.go, total = story.offsetHeight - stage.offsetHeight;
+    const y = window.scrollY + story.getBoundingClientRect().top + ((c + .35) / CH) * total;
+    window.scrollTo({ top: y, behavior: reduce ? "auto" : "smooth" });
+  }));
+
+  const pointer = { x: 0, y: 0, on: false };
+  canvas.addEventListener("pointermove", e => { const r = canvas.getBoundingClientRect(); pointer.x = e.clientX - r.left; pointer.y = e.clientY - r.top; pointer.on = true; });
+  ["pointerleave", "pointercancel"].forEach(ev => canvas.addEventListener(ev, () => { pointer.on = false; }));
+  canvas.addEventListener("pointerup", e => { if (e.pointerType !== "mouse") pointer.on = false; });
+
+  /* ---------- frame ---------- */
+  let last = performance.now(), time = 0, lastUI = -1;
+  function chapterState(pp) {
+    const c = Math.min(CH - 1, Math.floor(pp));
+    if (c === CH - 1) return { c, t: clamp(pp - c, 0, 1), q: 0 };
+    const local = pp - c;
+    return local < HOLD ? { c, t: local / HOLD, q: 0 } : { c, t: 1, q: (local - HOLD) / (1 - HOLD) };
+  }
+
+  function frame(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (!reduce) time += dt;
+    p = reduce ? target : p + (target - p) * Math.min(1, dt * 7);
+    if (Math.abs(target - p) < .0005) p = target;
+    const { c, t, q } = chapterState(p);
+
+    // sector state for both possible chapters
+    const t2 = c === 2 ? t : c > 2 ? 1 : 0;
+    for (let k = 0; k < 8; k++) { strengthC[k] = lerp(SECT[k].s0, SECT[k].s1, ease(clamp((t2 - .1) / .75, 0, 1))); nodeRc[k] = baseR * Math.sqrt(strengthC[k] / .125); }
+
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.fillStyle = `rgb(${BG.join(",")})`; ctx.fillRect(0, 0, W, H);
+
+    const qe = ease(q);
+    FURN[c](1 - qe, t, time);
+    if (q > 0) FURN[c + 1](qe, 0, time);
+
+    const from = LAY[c], to = q > 0 ? LAY[c + 1] : null;
+    const pr = mobile ? 60 : 90, pr2 = pr * pr;
+    for (let i = 0; i < N; i++) {
+      from(i, t, time);
+      let x = X, y = Y, a = A, k = K, s = S;
+      if (to) {
+        const qi = ease(clamp(q * 1.5 - stag[i] * .5, 0, 1));
+        if (qi > 0) {
+          to(i, 0, time);
+          const dx = X - x, dy = Y - y, bend = Math.sin(Math.PI * qi) * .14 * (jit[i] - .5) * 2;
+          x = x + dx * qi - dy * bend; y = y + dy * qi + dx * bend;
+          a = lerp(a, A, qi); s = lerp(s, S, qi); if (qi > .5) k = K;
+        }
+      }
+      if (pointer.on) {
+        const dx = x - pointer.x, dy = y - pointer.y, d2 = dx * dx + dy * dy;
+        if (d2 < pr2 && d2 > .01) { const d = Math.sqrt(d2), f = (1 - d / pr); x += dx / d * f * f * 30; y += dy / d * f * f * 30; a = Math.min(1, a + f * .4); }
+      }
+      if (a < .03) continue;
+      ctx.fillStyle = rgba(k, a);
+      ctx.fillRect(x - s / 2, y - s / 2, s, s);
+    }
+
+    // DOM: chapter copy, rail, readouts
+    for (let n = 0; n < CH; n++) {
+      const vin = n === 0 ? 1 : smooth(n - .14, n + .02, p), vout = n === CH - 1 ? 0 : smooth(n + HOLD - .02, n + HOLD + .1, p);
+      const v = vin * (1 - vout);
+      chs[n].style.opacity = v.toFixed(3);
+      chs[n].style.visibility = v < .01 ? "hidden" : "visible";
+      const shift = (1 - v) * (p < n ? 18 : -18);
+      chs[n].style.transform = mobile ? `translateY(${shift}px)` : `translateY(calc(-50% + ${shift}px))`;
+    }
+    const active = Math.min(CH - 1, Math.floor(p + (1 - HOLD) / 2));
+    if (active !== lastUI) { railBtns.forEach((b, n) => { if (n === active) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); }); lastUI = active; }
+    hint.style.opacity = p > .25 ? 0 : 1;
+    railBtns.forEach((b, n) => b.style.setProperty("--fill", clamp(n === CH - 1 ? p - n : (p - n) / HOLD, 0, 1).toFixed(3)));
+
+    if (c === 0 || (c === 1 && q === 0 && p < 1.05)) {
+      $("r-krx").innerHTML = `${fmt(1840 * (1 + .07 * Math.sin(time * 1.3)))}<small>/초</small>`;
+      $("r-us").innerHTML = `${fmt(2310 * (1 + .06 * Math.sin(time * 1.7 + 1)))}<small>/초</small>`;
+      $("r-coin").innerHTML = `${fmt(5120 * (1 + .09 * Math.sin(time * 2.1 + 2)))}<small>/초</small>`;
+      $("r-total").textContent = fmt(4812309 + time * 9270);
+    }
+    const t1 = c === 1 ? t : c > 1 ? 1 : 0;
+    fRows.forEach((r, k) => { const on = k < 4 ? t1 >= FT[k] : t1 >= .72; r.classList.toggle("off", !on); r.classList.toggle("lit", on); });
+    sCells.forEach(el => { const k = +el.dataset.s, rs = strengthC[k] / .125; el.textContent = `RS ${rs.toFixed(2)} ${trend[k] === 4 ? "▲" : "▼"}`; });
+    const rev = revealOf(c === 3 ? t : c > 3 ? 1 : 0);
+    logRows.forEach((r, n) => r.classList.toggle("on", rev >= LOG[n][0]));
+    const hh = handHour(c === 4 ? t : 0);
+    $("r-clock").textContent = clock(hh); $("r-open").textContent = openMarkets(hh);
+
+    requestAnimationFrame(frame);
+  }
+
+  resize(); readScroll(); p = target;
+  addEventListener("resize", () => { resize(); readScroll(); });
+  addEventListener("scroll", readScroll, { passive: true });
+  requestAnimationFrame(frame);
+})();
+</script>
