@@ -143,7 +143,8 @@ export function mountSequence(section: HTMLElement, name: string, chapters: Chap
   section.classList.add('seq');
   // 프레임에서는 끌어 돌릴 수 없으니 '드래그…' 안내 문장은 뺀다(PC 전용 안내)
   section.querySelectorAll<HTMLElement>('[data-note]').forEach(el => { if (el.textContent?.includes('드래그')) el.textContent = el.textContent.replace(/\s*[^.]*드래그[^.]*\./, ''); });
-  if (reduceMotion()) { stillsList(section, chapters, N, (_, n) => `${base}-c${n}.jpg`); return; }
+  // '동작 줄이기'가 켜져 있어도 정지 화면으로 바꾸지 않는다 — 스크롤한 만큼만 움직이는(사용자가 직접 넘기는) 화면이라 저절로 움직이는 모션이 아니다.
+  // (아이폰에서 이 설정이 켜진 기기는 계속 정지 사진만 보이던 원인, 2026-10-11)
   const g = canvas.getContext('2d')!;
   const bg = getComputedStyle(document.body).backgroundColor || '#0c1016';
   let W = 1, H = 1, DPR = 1;
