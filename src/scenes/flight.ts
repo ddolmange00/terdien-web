@@ -709,49 +709,78 @@ export function createScene(canvas: HTMLCanvasElement) {
     const cover = sm(0, 0.3, p);
     g.fillStyle = alpha(BGC, cover * 0.94); g.fillRect(0, 0, W, Hh);
     const gap = mobile ? 8 : 14, fs = mobile ? 9 : 12, ts = mobile ? 11 : 14;
-    const lw = (V.w - gap) * 0.46, rx = V.x + lw + gap, rw = V.w - lw - gap;
-    const pan = (j: number, x: number, y: number, w: number, h: number, title: string) => {
+    const lw = (V.w - gap) * 0.47, rx = V.x + lw + gap, rw = V.w - lw - gap;
+    const pan = (j: number, x: number, y: number, w: number, h: number, title: string, right = '') => {
       const a = eout(sm(0.18 + j * 0.1, 0.5 + j * 0.1, p)); if (a < 0.01) return 0;
       g.globalAlpha = a; const yy = y + (1 - a) * 16; g.translate(0, yy - y);
       g.fillStyle = 'rgba(14,20,28,.95)'; rr(x, y, w, h, 10); g.fill(); g.strokeStyle = LINE; g.lineWidth = 1; g.stroke();
       if (title) { g.fillStyle = FG; g.font = SANS(ts, 700); g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(title, x + 14, y + 12); }
+      if (right) { g.fillStyle = MUTED; g.font = SANS(fs - 1, 500); g.textAlign = 'right'; g.textBaseline = 'top'; g.fillText(right, x + w - 14, y + 14); }
       return a;
     };
+    const pill = (x: number, y: number, t: string, col: string, solid = false) => { g.font = SANS(fs - 1, 700); const w = g.measureText(t).width + 14; g.fillStyle = solid ? col : alpha(col, 0.16); rr(x, y, w, 18, 9); g.fill(); g.fillStyle = solid ? '#0c1016' : col; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(t, x + 7, y + 9.5); return w; };
     const end = () => { g.setTransform(DPR, 0, 0, DPR, 0, 0); g.globalAlpha = 1; };
-    // 비행 카드 목록
-    const cards = [{ d: '10.10', t: hms(T_END, false), dn: '주간+야간', real: true }, { d: '10.08', t: '01:24', dn: '주간', real: false }, { d: '10.05', t: '02:10', dn: '주간', real: false }, { d: '10.01', t: '00:52', dn: '야간', real: false }];
-    let a = pan(0, V.x, V.y, lw, V.h, '보관함');
+
+    // ── 보관함: 경로 미니맵 + 구간·거리·착륙 + 임무/훈련 + 주·야간, 첫 카드에 KML 내보내기
+    const cards = [
+      { d: '10.10', t: hms(T_END, false), dn: '주간+야간', real: true, from: '이륙장 H', to: '착륙장 H2', km: '13.2', cp: 5, ld: 2, kind: '임무' },
+      { d: '10.08', t: '01:24', dn: '주간', real: false, from: '이륙장 H', to: '이륙장 H', km: '9.6', cp: 3, ld: 4, kind: '훈련 · 산악 착륙' },
+      { d: '10.05', t: '02:10', dn: '주간', real: false, from: '이륙장 H', to: '골짜기 비행장', km: '21.4', cp: 6, ld: 1, kind: '임무' },
+      { d: '10.01', t: '00:52', dn: '야간', real: false, from: '골짜기 비행장', to: '이륙장 H', km: '7.8', cp: 2, ld: 3, kind: '훈련 · 야간 착륙' },
+    ];
+    let a = pan(0, V.x, V.y, lw, V.h, '보관함', '10월 · 6회');
     if (a) {
-      const ch = (V.h - 44 - gap * 3) / 4;
+      // 걸러 보기 칩
+      let fx = V.x + 14; const fy = V.y + 38;
+      if (!mobile) for (const [t, on] of [['전체', true], ['임무', false], ['훈련', false]] as const) { g.font = SANS(fs - 1, 600); const w = g.measureText(t).width + 18; g.fillStyle = on ? alpha(SKYC, 0.18) : 'rgba(255,255,255,.04)'; rr(fx, fy, w, 20, 10); g.fill(); g.strokeStyle = on ? alpha(SKYC, 0.5) : LINE; g.lineWidth = 1; g.stroke(); g.fillStyle = on ? SKYC : MUTED; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, fx + w / 2, fy + 10.5); fx += w + 6; }
+      const top = V.y + (mobile ? 40 : 68), ch = (V.y + V.h - 12 - top - gap * 0.75 * 3) / 4;
       cards.forEach((cd, i) => {
-        const cy = V.y + 40 + i * (ch + gap * 0.75), cx = V.x + 12, cw = lw - 24;
+        const cy = top + i * (ch + gap * 0.75), cx = V.x + 12, cw = lw - 24;
         const k = eout(sm(0.28 + i * 0.06, 0.6 + i * 0.06, p)); if (k < 0.01) return;
         g.globalAlpha = a * k;
         g.fillStyle = i === 0 ? 'rgba(127,180,230,.08)' : 'rgba(255,255,255,.03)'; rr(cx, cy, cw, ch, 8); g.fill(); g.strokeStyle = i === 0 ? alpha(SKYC, 0.55) : LINE; g.lineWidth = 1; g.stroke();
-        // 미니맵
-        const mw = Math.min(ch - 12, cw * 0.36), mx = cx + 6, my = cy + 6;
-        g.fillStyle = '#0a0f15'; rr(mx, my, mw * 1.3, ch - 12, 6); g.fill();
-        g.save(); rr(mx, my, mw * 1.3, ch - 12, 6); g.clip();
-        g.strokeStyle = 'rgba(255,255,255,.05)'; g.lineWidth = 1; for (let q = 1; q < 4; q++) { g.beginPath(); g.moveTo(mx, my + (q * (ch - 12)) / 4); g.lineTo(mx + mw * 1.3, my + (q * (ch - 12)) / 4); g.stroke(); }
+        const mh = ch - 12, mw = Math.min(mh * 1.25, cw * 0.36), mx = cx + 6, my = cy + 6;
+        g.fillStyle = '#0a0f15'; rr(mx, my, mw, mh, 6); g.fill();
+        g.save(); rr(mx, my, mw, mh, 6); g.clip();
+        g.strokeStyle = 'rgba(255,255,255,.05)'; g.lineWidth = 1; for (let q = 1; q < 4; q++) { g.beginPath(); g.moveTo(mx, my + (q * mh) / 4); g.lineTo(mx + mw, my + (q * mh) / 4); g.stroke(); g.beginPath(); g.moveTo(mx + (q * mw) / 4, my); g.lineTo(mx + (q * mw) / 4, my + mh); g.stroke(); }
         const pts: [number, number][] = cd.real ? ground.filter((_, n) => n % 6 === 0).map(gp => [(gp.x / SPAN + 0.5 - 0.15) / 0.42, (gp.z / SPAN + 0.5 - 0.27) / 0.4]) : fakeRoutes[(i - 1) % 3];
         const drawN = cd.real ? Math.floor(pts.length * sm(0.45, 0.85, p)) : pts.length;
+        const P2 = (n: number) => [mx + 4 + pts[n][0] * (mw - 8), my + 4 + pts[n][1] * (mh - 8)] as const;
         g.strokeStyle = cd.real ? SKYC : alpha(FG, 0.55); g.lineWidth = cd.real ? 2 : 1.4; g.beginPath();
-        for (let n = 0; n < drawN; n++) { const px = mx + 4 + pts[n][0] * (mw * 1.3 - 8), py = my + 4 + pts[n][1] * (ch - 20); n ? g.lineTo(px, py) : g.moveTo(px, py); }
-        g.stroke(); g.restore();
-        const ix = mx + mw * 1.3 + 12;
+        for (let n = 0; n < drawN; n++) { const [px, py] = P2(n); n ? g.lineTo(px, py) : g.moveTo(px, py); }
+        g.stroke();
+        if (drawN > 1) { const [sx, sy] = P2(0), [ex, ey] = P2(drawN - 1); g.fillStyle = TEALC; g.beginPath(); g.arc(sx, sy, 2.4, 0, TAU); g.fill(); g.fillStyle = cd.real ? SKYC : FG; g.beginPath(); g.arc(ex, ey, 2.4, 0, TAU); g.fill(); }
+        g.restore();
+        const ix = mx + mw + 12, iw = cx + cw - 10 - ix;
         g.fillStyle = FG; g.font = SANS(fs + 1, 700); g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(cd.d, ix, cy + 10);
-        g.fillStyle = MUTED; g.font = MONO(fs, 600); g.fillText(cd.t, ix, cy + 12 + fs + 6);
-        const bcol = cd.dn === '야간' ? NIGHTC : cd.dn === '주간' ? DAYC : SKYC; g.font = SANS(fs - 1, 700); const bw = g.measureText(cd.dn).width + 14;
-        if (ch > 52) { g.fillStyle = alpha(bcol, 0.16); rr(ix, cy + ch - 26, bw, 18, 9); g.fill(); g.fillStyle = bcol; g.textBaseline = 'middle'; g.fillText(cd.dn, ix + 7, cy + ch - 17); }
-        if (i === 0 && !mobile) { g.fillStyle = SKYC; g.font = SANS(fs - 1, 700); g.textAlign = 'right'; g.textBaseline = 'top'; g.fillText('방금', cx + cw - 10, cy + 10); }
+        g.fillStyle = MUTED; g.font = MONO(fs, 600); if (mobile) g.fillText(cd.t, ix, cy + 12 + fs + 4); else g.fillText(cd.t, ix + g.measureText(cd.d).width + 22, cy + 11);
+        if (ch > 70 && !mobile) {
+          g.fillStyle = alpha(FG, 0.85); g.font = SANS(fs, 500); g.fillText(`${cd.from} → ${cd.to}`, ix, cy + 12 + fs + 8, iw);
+          g.fillStyle = MUTED; g.font = MONO(fs - 1, 500); g.fillText(`${cd.km} km · 체크포인트 ${cd.cp} · 착륙 ${cd.ld}`, ix, cy + 12 + fs * 2 + 16, iw);
+        }
+        const bcol = cd.dn === '야간' ? NIGHTC : cd.dn === '주간' ? DAYC : SKYC;
+        if (ch > 52) { let bx = ix; bx += pill(bx, cy + ch - 26, cd.dn, bcol) + 6; if (!mobile) pill(bx, cy + ch - 26, cd.kind, cd.kind === '임무' ? AMBER : INSTRC); }
+        if (i === 0) {
+          if (!mobile) { g.fillStyle = SKYC; g.font = SANS(fs - 1, 700); g.textAlign = 'right'; g.textBaseline = 'top'; g.fillText('방금', cx + cw - 10, cy + 10); }
+          if (!mobile && ch > 70) { const t = 'KML 내보내기'; g.font = SANS(fs - 1, 700); const w = g.measureText(t).width + 30; const bx = cx + cw - 10 - w, by = cy + ch - 28; const pul = 0.12 + 0.06 * Math.sin(time * 2.4); g.fillStyle = alpha(TEALC, pul); rr(bx, by, w, 20, 10); g.fill(); g.strokeStyle = alpha(TEALC, 0.7); g.stroke(); g.strokeStyle = TEALC; g.lineWidth = 1.4; g.beginPath(); g.moveTo(bx + 11, by + 6); g.lineTo(bx + 11, by + 13); g.moveTo(bx + 8, by + 10.5); g.lineTo(bx + 11, by + 13.5); g.lineTo(bx + 14, by + 10.5); g.stroke(); g.fillStyle = TEALC; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(t, bx + 20, by + 10.5); }
+        }
       });
       end();
     }
-    // 월별 비행시간
-    const h1 = V.h * 0.56, h2 = V.h - h1 - gap;
+
+    // ── 이번 달 합계 + 월별 비행시간
+    const h1 = V.h * 0.54, h2 = V.h - h1 - gap;
     a = pan(1, rx, V.y, rw, h1, '월별 비행시간');
     if (a) {
-      const x0 = rx + 18, x1 = rx + rw - 18, y0 = V.y + 46, y1 = V.y + h1 - 30, bwid = ((x1 - x0) / months.length) * 0.46;
+      const tiles: [string, string, string][] = [['주간', '18:40', DAYC], ['야간', '04:25', NIGHTC], ['계기', '05:10', INSTRC]];
+      const ty = V.y + 40, th = mobile ? 30 : 40, tw = (rw - 28 - 12) / 3;
+      tiles.forEach(([lab, val, col], i) => {
+        const x = rx + 14 + i * (tw + 6); g.fillStyle = 'rgba(255,255,255,.035)'; rr(x, ty, tw, th, 7); g.fill();
+        g.fillStyle = col; rr(x + 8, ty + 9, 3, th - 18, 1.5); g.fill();
+        g.fillStyle = MUTED; g.font = SANS(fs - 2, 500); g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(`10월 ${lab}`, x + 17, ty + (mobile ? 4 : 7));
+        g.fillStyle = FG; g.font = MONO(mobile ? fs : fs + 3, 700); g.fillText(val, x + 17, ty + (mobile ? 14 : 20));
+      });
+      const x0 = rx + 18, x1 = rx + rw - 18, y0 = ty + th + 18, y1 = V.y + h1 - 28, bwid = ((x1 - x0) / months.length) * 0.46;
       g.strokeStyle = alpha(LINE, 0.9); g.lineWidth = 1; for (let q = 0; q < 4; q++) { const y = lerp(y0, y1, q / 3); g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); }
       const ipts: [number, number][] = [];
       months.forEach((mo, i) => {
@@ -760,27 +789,37 @@ export function createScene(canvas: HTMLCanvasElement) {
         g.fillStyle = i === 5 ? DAYC : alpha(DAYC, 0.55); g.fillRect(cx - bwid / 2, y1 - hd, bwid, hd);
         g.fillStyle = i === 5 ? NIGHTC : alpha(NIGHTC, 0.6); g.fillRect(cx - bwid / 2, y1 - hd - hn, bwid, hn);
         ipts.push([cx, y1 - (y1 - y0) * d.instr * k]);
-        g.fillStyle = i === 5 ? FG : MUTED; g.font = SANS(fs, i === 5 ? 700 : 500); g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(mo, cx, y1 + 8);
+        g.fillStyle = i === 5 ? FG : MUTED; g.font = SANS(fs, i === 5 ? 700 : 500); g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(mo, cx, y1 + 7);
       });
       g.strokeStyle = INSTRC; g.lineWidth = 2; g.beginPath(); ipts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
       ipts.forEach(([x, y]) => { g.fillStyle = INSTRC; g.beginPath(); g.arc(x, y, 2.6, 0, TAU); g.fill(); });
       g.textAlign = 'right'; g.textBaseline = 'top'; let lx = x1;
-      for (const [lab, col] of [['계기', INSTRC], ['야간', NIGHTC], ['주간', DAYC]] as const) { g.font = SANS(fs - 1, 600); const tw = g.measureText(lab).width; g.fillStyle = MUTED; g.fillText(lab, lx, V.y + 15); g.fillStyle = col; g.fillRect(lx - tw - 13, V.y + 18, 9, 7); lx -= tw + 30; }
+      if (!mobile) for (const [lab, col] of [['계기', INSTRC], ['야간', NIGHTC], ['주간', DAYC]] as const) { g.font = SANS(fs - 1, 600); const tw2 = g.measureText(lab).width; g.fillStyle = MUTED; g.fillText(lab, lx, V.y + 15); g.fillStyle = col; g.fillRect(lx - tw2 - 13, V.y + 18, 9, 7); lx -= tw2 + 30; }
       end();
     }
-    // 자격 진행
-    a = pan(2, rx, V.y + h1 + gap, rw, h2, '자격 유지');
+
+    // ── 자격 유지(왼쪽 열) + 훈련 과목 D-day(오른쪽 열)
+    a = pan(2, rx, V.y + h1 + gap, rw, h2, '자격 유지 · 훈련 과목');
     if (a) {
+      const y0 = V.y + h1 + gap + 40, colW = (rw - 28 - 14) / 2, c1 = rx + 14, c2 = c1 + colW + 14;
       const rows: [string, number, number, string, string][] = [['계기 비행', 0.58, 0.72, INSTRC, '6개월 · 6시간'], ['계기 접근', 0.5, 0.67, INSTRC, '6개월 · 6회'], ['야간 착륙', 0.15, 1, NIGHTC, '90일 · 1회']];
-      const rh = (h2 - 44) / rows.length;
+      const rh = (h2 - 52) / rows.length;
       rows.forEach(([lab, f0, f1, col, rule], i) => {
-        const y = V.y + h1 + gap + 42 + i * rh + rh * 0.38, bx = rx + (mobile ? 74 : 96), bw = rx + rw - 18 - bx;
-        const k = sm(0.55 + i * 0.07, 0.9 + i * 0.03, p), f = lerp(f0, f1, k);
-        g.fillStyle = FG; g.font = SANS(fs, 600); g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(lab, rx + 14, y);
-        g.fillStyle = MUTED; g.font = SANS(fs - 2, 500); if (!mobile) g.fillText(rule, rx + 14, y + fs + 2);
-        g.fillStyle = LINE; rr(bx, y - 4, bw, 8, 4); g.fill();
-        g.fillStyle = col; rr(bx, y - 4, bw * f, 8, 4); g.fill();
-        if (k > 0.98 && f1 >= 1) { const pul = 0.6 + 0.4 * Math.sin(time * 3); g.fillStyle = alpha(TEALC, pul); g.font = SANS(fs - 1, 700); g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText('갱신', bx + bw, y - 7); }
+        const y = y0 + i * rh + rh * 0.3, k = sm(0.55 + i * 0.07, 0.9 + i * 0.03, p), f = lerp(f0, f1, k);
+        g.fillStyle = FG; g.font = SANS(fs, 600); g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(lab, c1, y);
+        if (!mobile) { g.fillStyle = MUTED; g.font = SANS(fs - 2, 500); g.textAlign = 'right'; g.fillText(rule, c1 + colW, y); }
+        g.fillStyle = LINE; rr(c1, y + 9, colW, 6, 3); g.fill();
+        g.fillStyle = col; rr(c1, y + 9, colW * f, 6, 3); g.fill();
+        if (k > 0.98 && f1 >= 1 && !mobile) { const pul = 0.6 + 0.4 * Math.sin(time * 3); g.font = SANS(fs - 2, 500); const rw2 = g.measureText(rule).width; g.fillStyle = alpha(TEALC, pul); g.font = SANS(fs - 1, 700); g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText('갱신', c1 + colW - rw2 - 10, y); }
+      });
+      g.strokeStyle = LINE; g.beginPath(); g.moveTo(c2 - 7, y0 - 4); g.lineTo(c2 - 7, V.y + h1 + gap + h2 - 12); g.stroke();
+      const subj: [string, number, string][] = [['산악 착륙', 12, '연 4회'], ['제자리 비행', 27, '분기 2회'], ['비상 절차', 41, '반기 1회']];
+      subj.forEach(([lab, dday, cyc], i) => {
+        const y = y0 + i * rh + rh * 0.3, k = sm(0.62 + i * 0.07, 0.95, p); g.globalAlpha = a * k;
+        g.fillStyle = FG; g.font = SANS(fs, 600); g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(lab, c2, y);
+        if (!mobile) { g.fillStyle = MUTED; g.font = SANS(fs - 2, 500); g.fillText(cyc, c2, y + fs + 3); }
+        const col = dday < 15 ? AMBER : TEALC, t = `D-${dday}`; g.font = MONO(fs - 1, 700); const w = g.measureText(t).width + 14;
+        g.fillStyle = alpha(col, 0.16); rr(c2 + colW - w, y - 9, w, 18, 9); g.fill(); g.fillStyle = col; g.textAlign = 'center'; g.fillText(t, c2 + colW - w / 2, y + 0.5);
       });
       end();
     }
