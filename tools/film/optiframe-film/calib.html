@@ -1,0 +1,227 @@
+<!doctype html>
+<!--
+SPEC — OptiFrame 대표 영상 (motion-video 스킬)
+GOAL   : "조건에서 골격을 만들고, 해석하고, 다시 설계해 더 가벼운 안을 고른다"를 16초 안에 보여 주고, 마지막에 실제 앱 화면과 그대로 겹쳐 넘어간다.
+DATA   : 실제 설계 기록 ev-f7366259875280ebc931(EVdesign representative-final) — 초기안 r1(강철 S355, 부재 58, 271.26 kg) → 최종안 r2(알루미늄 6082-T6, 부재 51, 100.01 kg).
+         부재 응력 = service_vertical 해석 결과(MPa). 장면 구성·색·조명·카메라 공식은 앱의 ui/desk/src/lib/Scene.svelte 를 그대로 옮겼다.
+OUTPUT : 16:9 1920×1080 · optiframe-tall.html = 4:5 1080×1350 · 30fps · 16초 = 480프레임 · 무음 · 반복(처음 0.4초 열림 · 끝 0.4초 닫힘)
+LOOK   : 앱 검사실(inspection) 그대로 — 바탕 #07090C, 원판 바닥 #11171D + 격자(#263540/#17232D), 조명 셋, ACES 1.12, 그림자
+         응력 색 = HSL((1 − 값/최대) × 0.62, 0.82, 0.58)(앱과 같음) · 바깥 테두리 바탕 #0B0B0C
+MOTION : 부재가 시작점에서 끝점으로 자란다(아래에서 위로, 0.5s씩 엇갈림) · 색 = 앞에서 뒤로 지나가는 띠 · 재설계 = 초기안이 유령(0.22)으로 물러나고 최종안이 자람
+         매치 컷 = 3D 그림 칸이 실제 화면의 3D 칸(855×480 @ 282,172)으로 줄어들며 카메라가 앱 기본 시점으로, 실제 화면이 둘레에 차오르고 마지막에 3D가 사라짐
+SHOTS  : S1 0.0–3.0   부품(배터리·모터·좌석·바퀴)이 바닥에 놓인다 — 조건
+         S2 3.0–6.4   초기안 골격이 자란다
+         S3 6.4–9.4   응력 해석 — 색이 띠를 따라 칠해진다(초기안)
+         S4 9.4–12.6  재설계 — 초기안이 유령으로, 최종안이 자라며 응력 색
+         S5 12.6–16.0 실제 앱 화면(최종안 r2 · 응력)으로 매치 컷 → 실제 화면
+BANNED : 숫자 강조 주석 · 시드 없는 무작위 · 앱에 없는 색
+QA     : 45 · 140 · 230 · 300 · 360 · 400(축소 중) · 430(겹침) · 470
+-->
+<html lang="ko"><head><meta charset="utf-8"><title>optiframe film</title>
+<link rel="stylesheet" href="file:///C:/Users/ddolm/orca/terdien-web/public/fonts/pretendard/pretendard.css">
+<script type="importmap">{ "imports": { "three": "../../../node_modules/three/build/three.module.js", "three/addons/": "../../../node_modules/three/examples/jsm/" } }</script>
+<style>
+  html, body { margin: 0; overflow: hidden; background: #0b0b0c; }
+  body { width: 1920px; height: 1080px; font-family: 'Pretendard Variable', Pretendard, sans-serif; -webkit-font-smoothing: antialiased; }
+  html[data-tall] body { width: 1080px; height: 1350px; }
+  #shot { position: absolute; left: 0; top: 0; transform-origin: 0 0; opacity: 0; border-radius: 10px; box-shadow: 0 0 0 1px rgba(255,255,255,.08); will-change: transform, opacity; }
+  canvas#c { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+  .chip { position: absolute; left: 28px; bottom: 26px; display: inline-flex; align-items: center; gap: 10px; padding: 9px 14px 9px 12px; border-radius: 6px;
+          background: rgba(11,11,12,.8); color: #ededee; font-size: 19px; font-weight: 550; letter-spacing: -0.01em; white-space: nowrap; opacity: 0; }
+  .chip i { width: 8px; height: 8px; border-radius: 50%; background: #7d7d83; }
+  .chip.real i { background: #ededee; }
+  .veil { position: absolute; inset: 0; background: #0b0b0c; pointer-events: none; }
+</style></head>
+<body>
+<img id="shot" src="../../../data/film/optiframe/stress.png" alt="">
+<canvas id="c"></canvas>
+<div class="chip" id="chipA"><i></i><span>연출 · 실제 설계 데이터로 다시 그린 장면</span></div>
+<div class="chip real" id="chipB"><i></i><span>실제 앱 화면 · 최종안 응력</span></div>
+<div class="veil" id="veil"></div>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { ease, seg } from './motion.js';
+const $ = (id) => document.getElementById(id);
+const TALL = document.documentElement.hasAttribute('data-tall');
+const VW = TALL ? 1080 : 1920, VH = TALL ? 1350 : 1080, DUR = 16, DPR = 2;
+const lerp = (a, b, k) => a + (b - a) * k;
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+window.__ready = false;
+
+// ── 실제 화면 배치: 1440×1000 캡처를 영상 높이에 맞춰 가운데. 앱의 3D 칸 = (282, 171.6) 855×480(캡처 기록 browser-initial.json) ──
+const SW = 1440, SH = 1000, CANVAS = { x: 282, y: 171.59375, w: 855, h: 480 };
+const SS = TALL ? (VW * 0.98) / SW : VH / SH;
+const SX = (VW - SW * SS) / 2, SY = (VH - SH * SS) / 2;
+const TARGET_R = { x: SX + CANVAS.x * SS, y: SY + CANVAS.y * SS, w: CANVAS.w * SS, h: CANVAS.h * SS };
+
+const boot = (async () => {
+  const R = await (await fetch('../../../data/film/optiframe/records.json')).json();
+  await $('shot').decode().catch(() => {});
+  return build(R);
+})();
+
+let S = null;
+function build(R) {
+  const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(DPR); renderer.setSize(VW, VH, false);
+  renderer.localClippingEnabled = true;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
+  renderer.autoClear = false;
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.15;
+  scene.add(new THREE.HemisphereLight('#d9e8f4', '#151921', 1.5));
+  const key = new THREE.DirectionalLight('#edf5ff', 2.3); key.position.set(-3, 6, 4); key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 0.5, far: 20 });
+  key.shadow.bias = -0.0003; key.shadow.normalBias = 0.018; scene.add(key);
+  const fill = new THREE.DirectionalLight('#ffffff', 1.1); fill.position.set(4, 3, -4); scene.add(fill);
+  const rim = new THREE.DirectionalLight('#dde9f2', 0.5); rim.position.set(-5, 2, -3); scene.add(rim);
+
+  // 앱과 같은 좌표: 가운데 맞춤, 바닥 = 가장 낮은 절점 − 0.25, 위 = 설계 z
+  const D0 = R.initial.design, D1 = R.final.design;
+  const nodesOf = (d) => new Map(d.nodes.map((n) => [n.id, n.position]));
+  function frameOf(d) {
+    const P = d.nodes.map((n) => n.position);
+    const center = [0, 1, 2].map((a) => (Math.min(...P.map((p) => p[a])) + Math.max(...P.map((p) => p[a]))) / 2);
+    const bottom = Math.min(...P.map((p) => p[2]));
+    return (p) => new THREE.Vector3(p[0] - center[0], p[2] - bottom + 0.25, p[1] - center[1]);
+  }
+  const coord0 = frameOf(D0), coord1 = frameOf(D1);
+  // 화면 기준(앱의 visualBounds, 최종안 기준)
+  const pts = [...D1.nodes.map((n) => n.position), ...D1.body.vertices];
+  for (const c of D1.components) for (const s of [-1, 1]) pts.push(c.center.map((v, i) => v + s * c.dimensions[i] / 2));
+  const mn = [0, 1, 2].map((i) => Math.min(...pts.map((p) => p[i]))), mx = [0, 1, 2].map((i) => Math.max(...pts.map((p) => p[i])));
+  const bottom1 = Math.min(...D1.nodes.map((n) => n.position[2]));
+  const VB = { length: mx[0] - mn[0], width: mx[1] - mn[1], height: mx[2] - mn[2], targetY: (mn[2] + mx[2]) / 2 - bottom1 + 0.25, floorY: mn[2] - bottom1 + 0.25 - 0.015 };
+
+  // 바닥(검사실)
+  const radius = Math.max(2.35, Math.hypot(VB.length, VB.width) / 2 + 0.45);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(radius * 2.5, 80), new THREE.MeshStandardMaterial({ color: '#11171d', roughness: 0.82, metalness: 0.08 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = VB.floorY; floor.receiveShadow = true; scene.add(floor);
+  const grid = new THREE.GridHelper(10, 20, '#263540', '#17232d'); grid.position.y = VB.floorY + 0.004; scene.add(grid);
+
+  // 부재: 앱과 같은 속 빈 사각관 압출(시작점 → 끝점), 응력 색
+  const hsl = (v, max) => new THREE.Color().setHSL((1 - (v ?? 0) / (max || 1)) * 0.62, 0.82, 0.58);
+  function members(d, coord, stress) {
+    const N = nodesOf(d), max = Math.max(...stress, 0), out = [];
+    d.members.forEach((m, i) => {
+      const a = coord(N.get(m.start)), b = coord(N.get(m.end)), dir = b.clone().sub(a), len = dir.length();
+      const half = m.section_mm / 2000, inner = Math.max(0, half - m.thickness_mm / 1000);
+      const sh = new THREE.Shape(); sh.moveTo(-half, -half); sh.lineTo(half, -half); sh.lineTo(half, half); sh.lineTo(-half, half); sh.closePath();
+      if (inner > 0) { const h = new THREE.Path(); h.moveTo(-inner, -inner); h.lineTo(-inner, inner); h.lineTo(inner, inner); h.lineTo(inner, -inner); h.closePath(); sh.holes.push(h); }
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false, steps: 1 });
+      const mat = new THREE.MeshStandardMaterial({ color: '#91c7e9', metalness: 0.7, roughness: 0.3, transparent: true, opacity: 1 });
+      const mesh = new THREE.Mesh(geo, mat); mesh.position.copy(a); mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir.clone().normalize());
+      mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
+      const mid = a.clone().add(b).multiplyScalar(0.5);
+      out.push({ mesh, mat, a, b, mid, low: Math.min(a.y, b.y), x: mid.x, col: hsl(stress[i], max) });
+    });
+    // 자라는 순서: 아래 → 위, 같은 높이면 뒤 → 앞
+    const order = [...out].sort((p, q) => p.low - q.low || p.x - q.x);
+    order.forEach((m, k) => (m.rank = k / Math.max(1, order.length - 1)));
+    return out;
+  }
+  const M0 = members(D0, coord0, R.initial.cases.service_vertical.stress);
+  const M1 = members(D1, coord1, R.final.cases.service_vertical.stress);
+  const xs = [...M0, ...M1].map((m) => m.x), XMIN = Math.min(...xs), XMAX = Math.max(...xs);
+
+  // 부품(배터리·모터·좌석·바퀴) — 앱과 같은 색·크기
+  const COL = { battery: '#3d535b', motor: '#65717a', wheel: '#13161b', seat: '#303841' };
+  const parts = D1.components.map((c, i) => {
+    const wheel = c.kind === 'wheel';
+    const geo = wheel ? new THREE.CylinderGeometry(c.dimensions[0] / 2, c.dimensions[0] / 2, c.dimensions[1], 48) : new THREE.BoxGeometry(c.dimensions[0], c.dimensions[2], c.dimensions[1]);
+    const mat = new THREE.MeshStandardMaterial({ color: COL[c.kind] ?? '#66737c', metalness: wheel ? 0.1 : 0.4, roughness: wheel ? 0.9 : 0.42, transparent: true, opacity: 0 });
+    const mesh = new THREE.Mesh(geo, mat); const p = coord1(c.center); mesh.position.copy(p); if (wheel) mesh.rotation.x = Math.PI / 2;
+    mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
+    return { mesh, mat, base: p.clone(), i };
+  });
+
+  const camera = new THREE.PerspectiveCamera(43, 1, 0.05, 100);
+  const target = new THREE.Vector3(0, VB.targetY, 0);
+  // 앱의 기본 시점(검사실·기본 샷) — 화면비 aspect 에서의 거리 공식 그대로
+  function appCamera(aspect) {
+    const fov = 43, vertical = fov * Math.PI / 360, horizontal = Math.atan(Math.tan(vertical) * aspect);
+    const dir = new THREE.Vector3(1, 0.45, 1).normalize();
+    const right = new THREE.Vector3(0, 1, 0).cross(dir).normalize(), up = dir.clone().cross(right).normalize();
+    const proj = (ax) => (Math.abs(ax.x) * VB.length + Math.abs(ax.y) * VB.height + Math.abs(ax.z) * VB.width) / 2;
+    const dist = (Math.max(proj(right) / Math.tan(horizontal), proj(up) / Math.tan(vertical)) + proj(dir)) * 1.04;
+    return dir.multiplyScalar(dist).add(target);
+  }
+  S = { renderer, scene, camera, target, M0, M1, parts, appCamera, XMIN, XMAX, VB };
+  return S;
+}
+
+const sph = (v, t) => new THREE.Spherical().setFromVector3(v.clone().sub(t));
+function place(cam, t, radius, phi, theta, fov, aspect) {
+  cam.position.copy(t).add(new THREE.Vector3().setFromSpherical(new THREE.Spherical(radius, phi, theta)));
+  cam.fov = fov; cam.aspect = aspect; cam.updateProjectionMatrix(); cam.lookAt(t);
+}
+
+window.renderAt = async (t0) => {
+  await boot; const t = 14.3; const tc = t0;
+  const { renderer, scene, camera, target, M0, M1, parts, appCamera, XMIN, XMAX } = S;
+  // ── 부품: 0.3~2.6초에 바닥으로 내려앉는다 ──
+  parts.forEach((p) => {
+    const k = ease.premium(seg(t, 0.3 + p.i * 0.18, 0.9));
+    p.mat.opacity = k; p.mat.transparent = k < 1; p.mesh.position.set(p.base.x, p.base.y + (1 - k) * 0.35, p.base.z);
+  });
+  // ── 초기안: 3.0~6.4초에 자라고, 6.4~9.4초에 응력 색, 9.4~11.0초에 유령으로 물러났다가 12.6초 전에 사라짐 ──
+  const sweep0 = lerp(XMAX + 0.4, XMIN - 0.4, ease.move(seg(t, 6.5, 2.6)));   // 앞(+x)에서 뒤로
+  M0.forEach((m) => {
+    const g = ease.premium(seg(t, 3.0 + m.rank * 2.6, 0.55));
+    m.mesh.scale.set(1, 1, Math.max(0.0001, g)); m.mesh.visible = g > 0.001;
+    const c = clamp01((m.x - sweep0) / 0.35 + 0.5);                            // 띠가 지나간 부재부터 색이 든다
+    const ghost = ease.move(seg(t, 9.4, 1.4)), gone = ease.move(seg(t, 11.6, 1.0));
+    const neutral = new THREE.Color('#91c7e9'), ghostC = new THREE.Color('#90a4b4');
+    m.mat.color.copy(neutral).lerp(m.col, c).lerp(ghostC, ghost);
+    m.mat.metalness = lerp(lerp(0.7, 0, c), 0.2, ghost); m.mat.roughness = lerp(lerp(0.3, 0.78, c), 0.6, ghost);
+    m.mat.opacity = lerp(1, 0.22, ghost) * (1 - gone); m.mat.depthWrite = ghost < 0.5;
+    m.mesh.castShadow = ghost < 0.5;
+  });
+  // ── 최종안: 9.8~12.0초에 자라며 바로 응력 색(띠가 따라감) ──
+  const sweep1 = lerp(XMAX + 0.4, XMIN - 0.4, ease.move(seg(t, 10.2, 2.0)));
+  M1.forEach((m) => {
+    const g = ease.premium(seg(t, 9.8 + m.rank * 1.7, 0.5));
+    m.mesh.scale.set(1, 1, Math.max(0.0001, g)); m.mesh.visible = g > 0.001;
+    const c = clamp01((m.x - sweep1) / 0.35 + 0.5);
+    m.mat.color.copy(new THREE.Color('#91c7e9')).lerp(m.col, c);
+    m.mat.metalness = lerp(0.7, 0, c); m.mat.roughness = lerp(0.3, 0.78, c); m.mat.opacity = 1; m.mat.transparent = false;
+  });
+
+  // ── 카메라와 그림 칸 ──
+  const k5 = ease.move(seg(t, 12.6, 1.6));                      // 그림 칸이 실제 화면의 3D 칸으로
+  const rect = { x: lerp(0, TARGET_R.x, k5), y: lerp(0, TARGET_R.y, k5), w: lerp(VW, TARGET_R.w, k5), h: lerp(VH, TARGET_R.h, k5) };
+  const aspect = rect.w / rect.h;
+  // 영화 시점: 옆에서 시작해 앞 왼쪽 3/4 로 천천히 돈다(구면 좌표), 마지막에 앱 시점으로 보간
+  const az = lerp(0.35, -0.55, ease.move(seg(t, 0, 12.6)));      // 경도(θ, +z = 차의 왼쪽 옆) → 앞 왼쪽 3/4
+  const el = lerp(1.16, 1.22, ease.move(seg(t, 0, 12.6)));       // 극각(φ, 위에서 잰 각)
+  const rad = lerp(5.0, 5.9, ease.move(seg(t, 0, 12.6)));
+  const app = sph(appCamera(TARGET_R.w / TARGET_R.h), target);
+  let th = az, dth = app.theta - th; if (dth > Math.PI) dth -= 2 * Math.PI; if (dth < -Math.PI) dth += 2 * Math.PI;
+  const CAND = []; for (const kr of [1.19, 1.21, 1.23, 1.25]) for (const dT of [-0.01, 0.01, 0.03]) for (const dP of [-0.02, 0, 0.02]) for (const dY of [-0.03, 0, 0.03]) CAND.push([kr, dT, dP, dY]);
+  const ci = Math.min(CAND.length - 1, Math.round(tc * 30)); const [kr, dT, dP, dY] = CAND[ci]; window.__cand = CAND[ci];
+  const tg = target.clone(); tg.y += dY;
+  place(camera, tg, app.radius * kr, app.phi + dP, app.theta + dT, 43, TARGET_R.w / TARGET_R.h);
+
+  renderer.setScissorTest(false); renderer.setClearColor(0x000000, 0); renderer.clear();
+  const gx = Math.round(rect.x), gy = Math.round(VH - rect.y - rect.h), gw = Math.round(rect.w), gh = Math.round(rect.h);
+  renderer.setViewport(gx, gy, gw, gh); renderer.setScissor(gx, gy, gw, gh); renderer.setScissorTest(true);
+  renderer.setClearColor('#07090c', 1); renderer.clear();
+  renderer.render(scene, camera);
+
+  // 실제 화면: 칸이 줄어드는 동안 둘레에 차오르고, 14.4~15.0초에 3D가 사라져 실제 화소만 남는다
+  const sh = $('shot');
+  sh.style.transform = `translate(${SX}px, ${SY}px) scale(${SS})`;
+  sh.style.opacity = ease.premium(seg(t, 13.2, 1.0)).toFixed(3);
+  $('c').style.opacity = (1 - ease.move(seg(t, 14.4, 0.6))).toFixed(3);
+  $('chipA').style.opacity = (seg(t, 0.8, 0.5) * (1 - seg(t, 12.4, 0.3))).toFixed(3);
+  $('chipB').style.opacity = (seg(t, 14.6, 0.5) * (1 - seg(t, 15.5, 0.3))).toFixed(3);
+  $('veil').style.opacity = Math.max(1 - seg(t, 0, 0.4), seg(t, DUR - 0.45, 0.4)).toFixed(3);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+};
+await window.renderAt(0);
+window.__ready = true;
+</script></body></html>

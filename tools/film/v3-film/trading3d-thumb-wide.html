@@ -1,0 +1,488 @@
+<!doctype html>
+<!--
+SPEC — 트레이딩 엔진 대표 영상(입체판) = 기존 홈페이지 트레이딩 장면(v3) 그대로 + 해상도·진짜 입체·시네마틱 (대표님 2026-10-13)
+  "기존꺼를 해상도, 입체감만 살리고 시네마틱 전문성 있게" · "2D 이미지를 기울여서 입체감 퉁치지 마라"
+  · 그림·이야기·색·문구 = 기존 장면 코드(src/trading3d.ts — 기존 trading.ts 를 그대로 쓰고 그리는 대상만 3D 로 나눔)
+  · 진짜 입체: 점 1,800개 = 둥근 정육면체(빛 받는 면·옆면), 봉·거래량 막대·투표 블록·시곗바늘 = 상자, 고리·시계 호 = 토러스,
+          시나리오 경로·등락률 선 = 관, 터미널·시나리오 카드 = 두께 있는 판. 깊이 배치: 세 시장 선 ±46px, 엔진 = 기울어진 궤도의 공,
+          스캔 원판 = 돔(가운데 64px), 걸러진 점 = 뒤로 150px 가라앉음, 카드 = 차트 앞 36px. 글자·가는 선만 깊이별 판(3840×2160)
+  · 카메라(대표님 2026-10-13 2차: "좌우로 너무 기울어 멀미, 너무 빠르다, 약간 2.5D 느낌으로"): 거의 정면, 좌우 ±5° 안에서 영상 전체에 걸쳐 한 방향으로만 천천히,
+          기울기(roll) 0, 위아래 3~6°(원판·시계만 14~16°, 3초 이상 걸쳐), 장마다 천천히 다가감. 깊이는 판 사이 거리(배경 격자 −250px, 글자 +40, 카드 +60)와 바닥 그림자로
+  · 속도: 기존 전환 길이 ×1.3, 비트마다 1.1초 머묾 → 약 70초
+  · 업그레이드: 바닥(그림자 받음)·뒤 배경 격자, 막대가 왼쪽부터 물결처럼 자람, 착지 때 살짝 지나쳤다 자리 잡음, 봉 몸통이 자라며 생김,
+          계기판 눈금·축 눈금·시계 15분 눈금, 시나리오 카드에 실제 문장
+  · 해상도: 3840×2160 + MSAA 4× 로 그리고 1920×1080 으로 줄임
+  · 빛 번짐(bloom) 없음. 하이라이트만 부드럽게 눌러줌
+  · 끝: 24시간 시계에서 머물고 검은 막으로 접힘(실제 화면은 사례 페이지 아래 '주요 기능'에만 — 대표님 2026-10-13)
+OUTPUT : 16:9 1920×1080 · 30fps · 약 70초 · 무음
+BANNED : 빛 번짐 · 2D 판 하나 기울이기 · 종목명·코드·가격 노출(장면 데이터는 시연용, 기존과 같음 — 화면에 '시연용 데이터' 표시)
+-->
+<html lang="ko"><head><meta charset="utf-8"><title>trading film (3D)</title>
+<link rel="stylesheet" href="file:///C:/Users/ddolm/orca/terdien-web/public/fonts/pretendard/pretendard.css">
+<style>
+  @font-face { font-family: 'Geist Mono'; font-weight: 400 500; src: url('../../../public/fonts/geist-mono/GeistMono-latin.woff2') format('woff2'); }
+  html, body { margin: 0; overflow: hidden; background: #0c1016; }
+  body { width: 1920px; height: 1080px; font-family: 'Pretendard Variable', Pretendard, sans-serif; -webkit-font-smoothing: antialiased; }
+  canvas#gl { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: block; }
+  .cap, .strip, .demo, .chip, #real, .veil { display: none !important; }
+  .mark { position: absolute; left: 36px; top: 30px; font-size: 18px; font-weight: 550; color: #7e8ca0; }
+  #shade { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(125% 100% at 50% 46%, transparent 60%, rgba(4,6,9,0.5) 100%); }
+  .cap { position: absolute; left: 96px; bottom: 40px; display: flex; align-items: baseline; gap: 18px; color: #e6ebf1; opacity: 0; will-change: transform, opacity; }
+  .cap .no { font: 500 19px 'Geist Mono', monospace; color: #8796a8; letter-spacing: 0.06em; }
+  .cap .t { font-size: 34px; font-weight: 650; letter-spacing: -0.03em; line-height: 1.1; }
+  .cap .d { font-size: 21px; font-weight: 450; color: #a7b2c2; letter-spacing: -0.01em; }
+  .cap .bar { position: absolute; left: -22px; top: 2px; width: 3px; height: 36px; background: #e2b45c; transform-origin: top; }
+  .strip { position: absolute; left: 96px; top: 52px; display: flex; align-items: baseline; gap: 14px; font-size: 21px; font-weight: 700; letter-spacing: -0.01em; opacity: 0; }
+  .strip span { position: relative; color: rgba(126,140,160,0.5); }
+  .strip span.done { color: rgba(230,235,241,0.6); }
+  .strip span.cur { color: #e2b45c; }
+  .strip span.cur::after { content: ''; position: absolute; left: 0; right: 0; bottom: -9px; height: 3px; background: #e2b45c; }
+  .strip b { font-weight: 500; color: rgba(126,140,160,0.5); }
+  .demo { position: absolute; right: 40px; top: 34px; font-size: 16px; font-weight: 550; color: #7e8ca0; letter-spacing: 0.01em; opacity: 0; }
+  #real { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+  .chip { position: absolute; right: 36px; bottom: 32px; display: inline-flex; align-items: center; gap: 10px; padding: 9px 14px 9px 12px; border-radius: 6px;
+          background: rgba(11,13,17,0.82); color: #e6ebf1; font-size: 18px; font-weight: 550; opacity: 0; }
+  .chip i { width: 8px; height: 8px; border-radius: 50%; background: #e6ebf1; }
+  .veil { position: absolute; inset: 0; background: #0c1016; pointer-events: none; }
+</style>
+<script type="importmap">{ "imports": { "three": "../../../node_modules/three/build/three.module.js", "three/addons/": "../../../node_modules/three/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="gl" width="1920" height="1080"></canvas>
+<div class="mark">시연용 데이터</div>
+<div id="shade"></div>
+<div class="cap" id="cap"><i class="bar" id="capBar"></i><div class="no" id="capNo"></div><div class="t" id="capT"></div><div class="d" id="capD"></div></div>
+<div class="strip" id="strip"><span>시총·거래대금</span><b>›</b><span>품질·정지</span><b>›</b><span>검색식</span><b>›</b><span>엔진 투표</span><b>›</b><span>등급</span></div>
+<div class="demo" id="demo">시연용 데이터</div>
+<img id="real" src="../../../data/film/trading/coin-still2.png" alt="">
+<div class="chip" id="chip"><i></i><span>실제 화면 · 코인 데스크 · 공개 시세</span></div>
+<div class="veil" id="veil"></div>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { ease, seg } from './motion.js';
+
+const $ = (id) => document.getElementById(id);
+const lerp = (a, b, k) => a + (b - a) * k;
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const TAU = Math.PI * 2, DEG = Math.PI / 180;
+const Q = new URLSearchParams(location.search);
+const PREVIEW = !!window.__PREVIEW;
+const VW = 1920, VH = 1080, SS = 2;   // 3840×2160 으로 그려서 줄인다(미리보기 = 1배)
+const LW = 1280, LH = 720, LDPR = PREVIEW ? 2 : 3, U = 0.01;   // 장면 논리 크기 · 글자 판 배율 · 논리 px → 3D 단위
+window.__sceneRect = { width: LW, height: LH };
+window.__capDPR = LDPR;
+window.__ready = false;
+
+// ---------- 비트 일정: 기존 전환 길이 그대로, 비트마다 0.6초 머묾 ----------
+const DURS = [0, 2.8, 2.6, 2.4, 2.2, 2.6, 2.8, 2.6, 2.2, 2.8, 1.8, 3.2, 2.4, 2.8, 3.0].map((d) => d * 1.3);
+const HOLD = 1.1, FIRST = 2.0, LAST = 2.8;
+const T = []; let acc = FIRST;
+for (let b = 1; b < DURS.length; b++) { T[b] = [acc, acc + DURS[b]]; acc += DURS[b] + HOLD; }
+const T_END = T[DURS.length - 1][1] + LAST;         // 실제 화면으로 넘어가기 시작
+const DUR = T_END + 0.6;   // 끝 = 24시간 시계에서 접고 처음으로(실제 데스크 장면 없음, 대표님 2026-10-13)
+window.__DUR = DUR;
+function POS(t) {
+  for (let b = DURS.length - 1; b >= 1; b--) { const [a, e] = T[b]; if (t >= a) return t >= e ? b : (b - 1) + ease.move(clamp01((t - a) / (e - a))); }
+  return 0;
+}
+const CH = [
+  { b: 0, no: '01', t: '수집', d: '국장·미장·코인 데이터를 실시간으로' },
+  { b: 3, no: '02', t: '스캔', d: '같은 기준으로 전 종목을 거른다' },
+  { b: 8, no: '03', t: '시나리오', d: '사기 전에 경로를 먼저 세운다' },
+  { b: 11, no: '04', t: '매매', d: '세운 시나리오 그대로 사고판다' },
+  { b: 14, no: '05', t: '24시간', d: '시장이 바뀌어도 끊기지 않는다' },
+];
+const chStart = (c) => (c.b === 0 ? 0 : T[c.b][0]);
+
+// ---------- 카메라 키: [시각, 바라보는 점 x, y(논리 px), z(px), 좌우°, 위아래°, 거리(×기본), 기울기°, 멈춤] ----------
+const CAMK = [
+  [0,              640, 345, 0, -5.0,  4, 0.93, 0, 1],   // 터미널 — 살짝 왼쪽 위에서
+  [T[2][0],        640, 345, 0, -3.8,  4, 0.98, 0, 0],   // 세 시장 선 → 엔진
+  [T[2][1] + 0.3,  835, 340, 0, -3.2,  6, 0.64, 0, 0],   // 엔진으로 천천히 다가감(기울지 않고)
+  [T[3][1] + 0.6,  640, 345, 0, -2.6, 14, 1.0,  0, 0],   // 원판(점 구름) — 위에서 조금
+  [T[5][1] + 0.4,  640, 365, 0, -1.0,  5, 0.98, 0, 0],   // 거래량 막대
+  [T[7][1] + 0.4,  645, 395, 0,  0.6,  6, 0.9,  0, 0],   // A·B·C 탑 — 조금 다가감
+  [T[9][1] + 0.4,  630, 345, 0,  2.2,  4, 0.95, 0, 0],   // 차트·시나리오
+  [T[13][1] + 0.4, 640, 345, 0,  3.8,  3, 0.93, 0, 0],   // 매매
+  [T[14][1] + 0.4, 640, 350, 0,  5.0, 15, 0.98, 0, 0],   // 24시간 시계 — 위에서 조금
+  [DUR,            640, 350, 0,  5.6, 15, 0.96, 0, 1],
+];
+for (let i = 1; i < CAMK.length; i++) if (!(CAMK[i][0] > CAMK[i - 1][0])) throw new Error('camera keys not increasing at ' + i);
+const TG = [];
+for (let j = 1; j < 8; j++) {
+  const n = CAMK.length, d = [], m = new Array(n).fill(0);
+  for (let k = 0; k < n - 1; k++) d.push((CAMK[k + 1][j] - CAMK[k][j]) / (CAMK[k + 1][0] - CAMK[k][0]));
+  for (let k = 1; k < n - 1; k++) {
+    if (CAMK[k][8] || d[k - 1] * d[k] <= 0) continue;
+    const h0 = CAMK[k][0] - CAMK[k - 1][0], h1 = CAMK[k + 1][0] - CAMK[k][0], w1 = 2 * h1 + h0, w2 = h1 + 2 * h0;
+    m[k] = (w1 + w2) / (w1 / d[k - 1] + w2 / d[k]);
+  }
+  TG.push(m);
+}
+function camAt(t) {
+  const n = CAMK.length;
+  if (t <= CAMK[0][0]) return CAMK[0].slice(1, 8);
+  if (t >= CAMK[n - 1][0]) return CAMK[n - 1].slice(1, 8);
+  let i = 0; while (t > CAMK[i + 1][0]) i++;
+  const p1 = CAMK[i], p2 = CAMK[i + 1];
+  const h = p2[0] - p1[0], s = (t - p1[0]) / h, s2 = s * s, s3 = s2 * s;
+  const h00 = 2 * s3 - 3 * s2 + 1, h10 = s3 - 2 * s2 + s, h01 = -2 * s3 + 3 * s2, h11 = s3 - s2;
+  const out = [];
+  for (let j = 1; j < 8; j++) out.push(h00 * p1[j] + h10 * TG[j - 1][i] * h + h01 * p2[j] + h11 * TG[j - 1][i + 1] * h);
+  return out;
+}
+
+// ---------- three.js ----------
+const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(1); renderer.setSize(VW, VH, false);
+const rt = new THREE.WebGLRenderTarget(VW * SS, VH * SS, { samples: 4, type: THREE.HalfFloatType, depthBuffer: true });
+rt.texture.minFilter = THREE.LinearFilter; rt.texture.magFilter = THREE.LinearFilter; rt.texture.generateMipmaps = false;
+const ANISO = renderer.capabilities.getMaxAnisotropy();
+
+const FOV = 30, D0 = (LH * U / 2) / Math.tan(FOV / 2 * DEG);   // 기본 거리에서 1280×720 이 화면에 꼭 맞는다
+const comp = (zw) => (D0 - zw) / D0;                            // 깊이마다 크기 보정(기본 카메라에서 기존 배치와 같게)
+const camera = new THREE.PerspectiveCamera(FOV, VW / VH, 0.1, 200);
+const scene = new THREE.Scene();
+const BG = new THREE.Color().setRGB(12 / 255, 16 / 255, 22 / 255, THREE.SRGBColorSpace);
+{
+  const c = document.createElement('canvas'); c.width = 1280; c.height = 720;
+  const g = c.getContext('2d'), rg = g.createRadialGradient(640, 330, 0, 640, 330, 820);
+  rg.addColorStop(0, '#121a25'); rg.addColorStop(0.5, '#0d1218'); rg.addColorStop(1, '#080b0f');
+  g.fillStyle = rg; g.fillRect(0, 0, 1280, 720);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; scene.background = tex;
+}
+scene.fog = new THREE.Fog(BG, D0, D0 + 10);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.32;
+const key = new THREE.DirectionalLight(0xffffff, 2.3); key.position.set(-5, 7, 9); scene.add(key);
+const fill = new THREE.DirectionalLight(0xa9bbe0, 0.7); fill.position.set(7, -3, 5); scene.add(fill);
+// 뒤 위에서 오는 빛(가장자리 빛 + 바닥 그림자 — 그림자가 카메라 쪽 바닥으로 드리운다)
+const rim = new THREE.DirectionalLight(0xffffff, 1.0); rim.position.set(1.5, 7, -9); rim.target.position.set(0, -1, 2); scene.add(rim, rim.target);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+rim.castShadow = true; rim.shadow.mapSize.set(4096, 4096); rim.shadow.bias = -0.0004; rim.shadow.normalBias = 0.012;
+Object.assign(rim.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 }); rim.shadow.camera.updateProjectionMatrix();
+const floor = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  const rg = g.createRadialGradient(256, 256, 0, 256, 256, 256); rg.addColorStop(0, '#d0d0d0'); rg.addColorStop(0.4, '#6a6a6a'); rg.addColorStop(1, '#000');
+  g.fillStyle = rg; g.fillRect(0, 0, 512, 512);
+  const am = new THREE.CanvasTexture(c);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(26, 18), new THREE.MeshStandardMaterial({ color: 0x0e131a, roughness: 0.8, metalness: 0, transparent: true, alphaMap: am, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.receiveShadow = true; m.renderOrder = 0; scene.add(m); return m;
+})();
+// 바닥 높이·보임(비트별): 터미널 아래 · 거래량/투표 바닥 · A·B·C 바닥, 나머지는 없음
+const FLOOR_Y = [556, 556, 509.8, 509.8, 509.8, 509.8, 509.8, 478.5, 478.5, 478.5, 567, 567, 567, 567, 567];
+const FLOOR_A = [1, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0];
+const backGrid = (() => {
+  const c = document.createElement('canvas'); c.width = 2560; c.height = 1440; const g = c.getContext('2d');
+  g.strokeStyle = 'rgba(120,140,170,0.042)'; g.lineWidth = 1.5;
+  for (let x = 0; x <= 2560; x += 64) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, 1440); g.stroke(); }
+  for (let y = 0; y <= 1440; y += 64) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(2560, y + 0.5); g.stroke(); }
+  g.fillStyle = 'rgba(150,170,200,0.075)'; for (let x = 0; x <= 2560; x += 64) for (let y = 0; y <= 1440; y += 64) g.fillRect(x - 1.5, y - 1.5, 3, 3);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const zw = -2.5, f = (D0 - zw) / D0;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(12.8 * f * 1.5, 7.2 * f * 1.5), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
+  m.position.z = zw; m.renderOrder = -1; scene.add(m); return m;
+})();
+scene.add(new THREE.HemisphereLight(0xc4d2ea, 0x0b0e13, 0.35));
+
+// 인스턴스 재질: 색 = 인스턴스 색, 일부 자체 발광(기존 색이 그대로 읽히게), 투명도 = 배경으로 사라짐(불투명 그리기)
+function instMat({ glass = false, emit = 0.5, rough = 0.38, metal = 0.0 } = {}) {
+  const m = new THREE.MeshStandardMaterial({ roughness: rough, metalness: metal, transparent: glass, depthWrite: !glass });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uEmit = { value: emit }; sh.uniforms.uBg = { value: new THREE.Vector3(BG.r, BG.g, BG.b) };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float iAlpha;\nvarying float vIA;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvIA = iAlpha;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vIA;\nuniform float uEmit;\nuniform vec3 uBg;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uEmit;')
+      .replace('#include <fog_fragment>', glass ? '#include <fog_fragment>\ngl_FragColor.rgb = min(gl_FragColor.rgb, vec3(1.)); gl_FragColor.a *= vIA;' : '#include <fog_fragment>\ngl_FragColor.rgb = mix(uBg, gl_FragColor.rgb, vIA);');
+  };
+  m.customProgramCacheKey = () => (glass ? 'g' : 'o') + emit + rough;
+  return m;
+}
+class Inst {
+  constructor(geo, mat, cap, order = 0) {
+    this.geo = geo; this.cap = cap; this.n = 0;
+    this.alpha = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1); this.alpha.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('iAlpha', this.alpha);
+    this.mesh = new THREE.InstancedMesh(geo, mat, cap); this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); this.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = order; scene.add(this.mesh);
+  }
+  begin() { this.n = 0; }
+  add(p, q, s, c, a) { if (this.n >= this.cap) return; const i = this.n++; M4.compose(p, q, s); this.mesh.setMatrixAt(i, M4); this.mesh.setColorAt(i, c); this.alpha.array[i] = a; }
+  end() { this.mesh.count = this.n; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true; this.alpha.needsUpdate = true; }
+}
+const M4 = new THREE.Matrix4(), QI = new THREE.Quaternion(), QR = new THREE.Quaternion(), VP = new THREE.Vector3(), VS = new THREE.Vector3(), ZAX = new THREE.Vector3(0, 0, 1);
+const parts = new Inst(new RoundedBoxGeometry(1, 1, 1, 2, 0.16), instMat({ emit: 0.5 }), 2400);
+const boxO = new Inst(new THREE.BoxGeometry(1, 1, 1), instMat({ emit: 0.5, rough: 0.42 }), 6000);
+const boxG = new Inst(new THREE.BoxGeometry(1, 1, 1), instMat({ glass: true, emit: 0.7 }), 64, 4);
+const dots = new Inst(new THREE.SphereGeometry(1, 28, 18), instMat({ emit: 0.55, rough: 0.3 }), 128);
+for (const I of [parts, boxO, dots]) I.mesh.castShadow = true;
+// 움직임 꼬리: 빠르게 움직이는 점 뒤로 짧게 남는 빛줄(앞이 진하고 뒤로 갈수록 옅다)
+const trailMat = new THREE.ShaderMaterial({
+  vertexShader: `attribute float iAlpha; varying float vA; varying vec3 vC;
+    void main(){ vA = clamp(position.x + 0.5, 0., 1.); vA = vA * vA * iAlpha; vC = instanceColor; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.); }`,
+  fragmentShader: `varying float vA; varying vec3 vC; void main(){ gl_FragColor = vec4(vC * 1.15, vA); }`,
+  transparent: true, depthWrite: false,
+});
+const trails = new Inst(new THREE.BoxGeometry(1, 1, 1), trailMat, 2400, 5);
+const T_X = new THREE.Vector3(1, 0, 0), VA = new THREE.Vector3(), VB = new THREE.Vector3(), QT = new THREE.Quaternion();
+
+// 고리(토러스) — 개수가 적어 하나씩
+const ringPool = [];
+function ringMesh(i) {
+  if (!ringPool[i]) { const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.32, metalness: 0.0, transparent: true })); m.renderOrder = 3; m.userData.key = ''; scene.add(m); ringPool[i] = m; }
+  return ringPool[i];
+}
+// 관(경로·등락률 선) — 모양은 한 번 만들고 진행만큼 보여준다
+const tubeMap = new Map();
+const fadeTex = (() => { const n = 256, d = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const v = Math.round(255 * lerp(1, 0.32, i / (n - 1))); d.set([v, v, v, 255], i * 4); } const t = new THREE.DataTexture(d, n, 1); t.needsUpdate = true; t.magFilter = THREE.LinearFilter; return t; })();
+const wallMap = new Map();
+// 판(터미널·카드)
+const panelMap = new Map();
+function panelGeo(w, h, r, d) {
+  const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
+  s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+  const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: Math.min(0.005, d * 0.3), bevelSize: 0.004, bevelSegments: 3, curveSegments: 10 });
+  g.translate(0, 0, -d); return g;
+}
+
+// 글자·가는 선 판(3840×2160)
+const LN = ['term', 'flat', 'card', 'label'];
+const layers = {}, layerCanvas = {};
+let sc = null;
+function makeLayers(CARDZ) {
+  const LZ = { term: 0.3, flat: 0, card: CARDZ + 1.4, label: 40 };
+  const ORDER = { term: 6, flat: 7, card: 10, label: 20 };
+  for (const nm of LN) {
+    const c = document.createElement('canvas'); layerCanvas[nm] = c;
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = ANISO; tex.premultiplyAlpha = true;
+    tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: nm !== 'label', toneMapped: false, fog: false,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+    const zw = LZ[nm] * U, f = comp(zw);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(LW * U * f, LH * U * f), mat); mesh.position.set(0, 0, zw); mesh.renderOrder = ORDER[nm];
+    scene.add(mesh); layers[nm] = { tex, mesh };
+  }
+}
+
+// 끝: 실제 화면 판
+let realMesh = null;
+const RZ = 0.5;
+
+// 줄이기 + 하이라이트 누르기 + sRGB
+const post = new THREE.ShaderMaterial({
+  uniforms: { tSrc: { value: rt.texture } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+  fragmentShader: `uniform sampler2D tSrc; varying vec2 vUv;
+    vec3 soft(vec3 c){ float p = max(c.r, max(c.g, c.b)); const float s = 0.82; if (p <= s) return c; float np = s + (1. - s) * (1. - exp(-(p - s) / (1. - s))); return c * (np / p); }
+    vec3 enc(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - 0.055, step(0.0031308, c)); }
+    float hs(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){ vec3 c = texture2D(tSrc, vUv).rgb; c = enc(clamp(soft(c), 0., 1.)); c += (hs(gl_FragCoord.xy) - 0.5) / 255.; gl_FragColor = vec4(c, 1.); }`,
+  depthTest: false, depthWrite: false,
+});
+const postScene = new THREE.Scene(); postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post));
+const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+let PAL = [];
+const W3 = (x, y, z) => { const zw = z * U, f = comp(zw); VP.set((x - LW / 2) * U * f, -(y - LH / 2) * U * f, zw); return f; };
+
+function frame(t) {
+  const pos = POS(t);
+  const out = 0;
+  const gA = 1 - out;
+  const F = sc.render(pos, t, POS(t - 2 / 30), t - 2 / 30);
+  for (const nm of LN) { const L = layers[nm], u = F.used[nm]; if (u) L.tex.needsUpdate = true; L.mesh.material.color.setScalar(gA); L.mesh.material.opacity = gA; L.mesh.visible = u && gA > 0.002; }
+
+  // 입자
+  parts.begin();
+  const Pp = F.P;
+  for (let i = 0; i < F.N; i++) {
+    const o = i * 6, a = Pp[o + 3] * gA; if (a < 0.03) continue;
+    const f = W3(Pp[o], Pp[o + 1], Pp[o + 2]), s = Pp[o + 4] * U * f;
+    VS.set(s, s, s); parts.add(VP, QI, VS, PAL[Pp[o + 5]], a);
+  }
+  parts.end();
+  trails.begin();
+  if (F.hasPrev) {
+    const P2 = F.P2;
+    for (let i = 0; i < F.N; i++) {
+      const o = i * 6, a = Pp[o + 3] * gA; if (a < 0.1) continue;
+      W3(Pp[o], Pp[o + 1], Pp[o + 2]); VA.copy(VP);
+      const f2 = W3(P2[i * 3], P2[i * 3 + 1], P2[i * 3 + 2]); VB.copy(VP);
+      const d = VA.distanceTo(VB); if (d < 0.035) continue;
+      const w = Pp[o + 4] * U * f2 * 0.62;
+      VP.addVectors(VA, VB).multiplyScalar(0.5); VB.subVectors(VA, VB).normalize(); QT.setFromUnitVectors(T_X, VB);
+      VS.set(d, w, w); trails.add(VP, QT, VS, PAL[Pp[o + 5]], Math.min(1, a) * 0.6 * Math.min(1, (d - 0.035) / 0.05));
+    }
+  }
+  trails.end();
+  // 상자
+  boxO.begin(); boxG.begin();
+  const B = F.boxes;
+  for (let j = 0; j < B.length; j += 10) {
+    const a = B[j + 8] * gA; if (a < 0.01) continue;
+    const f = W3(B[j], B[j + 1], B[j + 2]);
+    VS.set(Math.max(1e-4, B[j + 3] * U * f), Math.max(1e-4, B[j + 4] * U * f), Math.max(1e-4, B[j + 5] * U * f));
+    QR.setFromAxisAngle(ZAX, -B[j + 6]);
+    (B[j + 9] ? boxG : boxO).add(VP, QR, VS, PAL[B[j + 7]], a);
+  }
+  boxO.end(); boxG.end();
+  // 점(구)
+  dots.begin();
+  const Dd = F.dots;
+  for (let j = 0; j < Dd.length; j += 6) {
+    const a = Dd[j + 5] * gA; if (a < 0.01) continue;
+    const f = W3(Dd[j], Dd[j + 1], Dd[j + 2]), r = Dd[j + 3] * U * f;
+    VS.set(r, r, r); dots.add(VP, QI, VS, PAL[Dd[j + 4]], a);
+  }
+  dots.end();
+  // 고리
+  let ri = 0;
+  const Rg = F.rings;
+  for (let j = 0; j < Rg.length; j += 11) {
+    const a = Rg[j + 6] * gA; if (a < 0.01) continue;
+    const f = W3(Rg[j], Rg[j + 1], Rg[j + 2]);
+    const rad = Rg[j + 3] * U * f, tube = Math.max(0.0035, Rg[j + 4] * U * f), a0 = Rg[j + 7], a1 = Rg[j + 8], arc = Math.min(TAU, a1 - a0);
+    const m = ringMesh(ri++);
+    const k = rad.toFixed(4) + '|' + tube.toFixed(4) + '|' + arc.toFixed(3);
+    if (m.userData.key !== k) { m.geometry.dispose(); m.geometry = new THREE.TorusGeometry(rad, tube, 10, Math.max(48, Math.ceil(arc / TAU * 260)), arc); m.userData.key = k; }
+    m.position.copy(VP); m.rotation.set(Rg[j + 9], Rg[j + 10], arc >= TAU - 1e-3 ? 0 : -a1);
+    const c = PAL[Rg[j + 5]]; m.material.color.copy(c); m.material.emissive.copy(c).multiplyScalar(0.62); m.material.opacity = a; m.visible = true;
+  }
+  for (; ri < ringPool.length; ri++) ringPool[ri].visible = false;
+  // 관
+  for (const m of tubeMap.values()) m.visible = false;
+  for (const tb of F.tubes) {
+    const s = Math.hypot(tb.m[0], tb.m[1]), z = tb.z * s, f = comp(z * U);
+    const k = tb.m.map((v) => v.toFixed(3)).join(',') + '|' + z.toFixed(2);
+    let m = tubeMap.get(tb.id);
+    if (!m) { m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0, transparent: true, alphaMap: tb.fade ? fadeTex : null })); m.renderOrder = 2; m.userData.key = ''; scene.add(m); tubeMap.set(tb.id, m); }
+    if (m.userData.key !== k) {
+      const pts = [];
+      for (let j = 0; j < tb.pts.length; j += 2) {
+        const x = tb.m[0] * tb.pts[j] + tb.m[2] * tb.pts[j + 1] + tb.m[4], y = tb.m[1] * tb.pts[j] + tb.m[3] * tb.pts[j + 1] + tb.m[5];
+        pts.push(new THREE.Vector3((x - LW / 2) * U * f, -(y - LH / 2) * U * f, z * U));
+      }
+      m.geometry.dispose(); m.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), 300, Math.max(0.004, tb.w * s * U * f), 8, false);
+      m.userData.key = k;
+    }
+    m.geometry.setDrawRange(0, Math.floor(clamp01(tb.u) * 300) * 8 * 6);
+    const c = PAL[tb.k]; m.material.color.copy(c); m.material.emissive.copy(c).multiplyScalar(0.7); m.material.opacity = tb.a * gA; m.visible = tb.a * gA > 0.01;
+  }
+  // 관 아래 반투명 면(세 시장 등락률이 깊이별 벽으로 보이게)
+  for (const m of wallMap.values()) m.visible = false;
+  for (const tb of F.tubes) {
+    if (!(tb.base === tb.base)) continue;
+    const s = Math.hypot(tb.m[0], tb.m[1]), z = tb.z * s, f = comp(z * U), np = tb.pts.length / 2;
+    const k = tb.m.map((v) => v.toFixed(3)).join(',') + '|' + z.toFixed(2) + '|' + tb.base;
+    let m = wallMap.get(tb.id);
+    if (!m) {
+      m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }));
+      m.renderOrder = 1; m.userData.key = ''; scene.add(m); wallMap.set(tb.id, m);
+    }
+    if (m.userData.key !== k) {
+      const pos = new Float32Array(np * 2 * 3), colr = new Float32Array(np * 2 * 4), idx = [];
+      const c = PAL[tb.k];
+      for (let j = 0; j < np; j++) {
+        const x = tb.m[0] * tb.pts[j * 2] + tb.m[2] * tb.pts[j * 2 + 1] + tb.m[4], y = tb.m[1] * tb.pts[j * 2] + tb.m[3] * tb.pts[j * 2 + 1] + tb.m[5];
+        const yb = tb.m[1] * tb.pts[j * 2] + tb.m[3] * tb.base + tb.m[5];
+        pos.set([(x - LW / 2) * U * f, -(y - LH / 2) * U * f, z * U, (x - LW / 2) * U * f, -(yb - LH / 2) * U * f, z * U], j * 6);
+        colr.set([c.r, c.g, c.b, 0.22, c.r, c.g, c.b, 0.0], j * 8);
+        if (j < np - 1) { const a0 = j * 2; idx.push(a0, a0 + 1, a0 + 2, a0 + 1, a0 + 3, a0 + 2); }
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(colr, 4)); g.setIndex(idx);
+      m.geometry.dispose(); m.geometry = g; m.userData.key = k;
+    }
+    m.geometry.setDrawRange(0, Math.floor(clamp01(tb.u) * (np - 1)) * 6);
+    m.material.color.setScalar(1); m.material.opacity = tb.a * gA; m.visible = tb.a * gA > 0.01;
+  }
+  // 판
+  for (const m of panelMap.values()) m.visible = false;
+  for (const p of F.panels) {
+    let m = panelMap.get(p.id);
+    const dB = p.d / p.s, k = [p.w, p.h, p.r, dB].map((v) => v.toFixed(2)).join('|');
+    if (!m) { m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0.25, transparent: true })); m.renderOrder = 1; m.castShadow = true; m.userData.key = ''; scene.add(m); panelMap.set(p.id, m); }
+    if (m.userData.key !== k) { m.geometry.dispose(); m.geometry = panelGeo(p.w * U, p.h * U, p.r * U, dB * U); m.userData.key = k; }
+    const f = W3(p.x, p.y, p.z); m.position.copy(VP); m.scale.setScalar(p.s * f);
+    m.material.color.setRGB(p.rgb[0] / 255, p.rgb[1] / 255, p.rgb[2] / 255, THREE.SRGBColorSpace);
+    const a = p.a * gA; m.material.opacity = a; m.material.depthWrite = a > 0.98; m.visible = a > 0.01;
+  }
+  // 실제 화면 판이 날아와 정면에 맞춰진다
+  const rk = ease.premium(seg(t, T_END - 0.4, 1.7));
+  realMesh.visible = false;
+  realMesh.position.set(lerp(3.4, 0, rk), lerp(-0.7, 0, rk), lerp(-8, RZ, rk));
+  realMesh.rotation.set(lerp(0.1, 0, rk), lerp(-0.55, 0, rk), lerp(0.03, 0, rk));
+  realMesh.children[0].material.opacity = clamp01(seg(t, T_END - 0.4, 0.45));
+  realMesh.children[1].material.opacity = clamp01(seg(t, T_END - 0.4, 0.45));
+
+  // 바닥: 비트 사이를 이어서
+  { const b0 = Math.min(13, Math.floor(pos)), f = pos - b0, fy = lerp(FLOOR_Y[b0], FLOOR_Y[b0 + 1], f), fa = lerp(FLOOR_A[b0], FLOOR_A[b0 + 1], f) * gA;
+    W3(640, fy, 0); floor.position.set(0, VP.y, 3); floor.material.opacity = fa; floor.visible = fa > 0.01; }
+  backGrid.material.opacity = gA;
+  // 카메라
+  const [tx, ty, tz, yaw, pitch, dist, roll] = window.__thumbCam || camAt(t);
+  W3(tx, ty, tz);
+  const d = dist * D0;
+  camera.position.set(VP.x + d * Math.sin(yaw * DEG) * Math.cos(pitch * DEG), VP.y + d * Math.sin(pitch * DEG), VP.z + d * Math.cos(yaw * DEG) * Math.cos(pitch * DEG));
+  camera.up.set(Math.sin(roll * DEG), Math.cos(roll * DEG), 0);
+  camera.lookAt(VP);
+  scene.fog.near = d; scene.fog.far = d + 10;
+
+  renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera);
+  renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+
+  // 글(HTML)
+  const realK = 0;
+  let cur = null; for (const c of CH) if (t >= chStart(c)) cur = c;
+  if (cur) {
+    const s0 = chStart(cur) + (cur.b === 0 ? 0.6 : 0.2), k2 = ease.enter(clamp01((t - s0) / 0.6)), o2 = clamp01((t - s0 - 3.6) / 0.5);
+    $('capNo').textContent = cur.no; $('capT').textContent = cur.t; $('capD').textContent = cur.d;
+    $('cap').style.opacity = (k2 * (1 - o2) * gA).toFixed(3);
+    $('cap').style.transform = `translateY(${(14 * (1 - k2)).toFixed(1)}px)`;
+    $('capBar').style.transform = `scaleY(${k2.toFixed(3)})`;
+  }
+  $('strip').style.opacity = (F.strip[0] * gA).toFixed(3);
+  [...$('strip').querySelectorAll('span')].forEach((el, n) => { el.className = n === F.strip[1] ? 'cur' : n < F.strip[1] ? 'done' : ''; });
+  $('demo').style.opacity = (0.9 * seg(t, 0.4, 0.6) * gA).toFixed(3);
+  $('real').style.opacity = realK.toFixed(3);
+  $('chip').style.opacity = '0';
+  $('veil').style.opacity = Math.max(1 - seg(t, 0, 0.5), seg(t, DUR - 0.55, 0.55)).toFixed(3);
+}
+
+const boot = (async () => {
+  await import('./scene3d.js');
+  await document.fonts.load('600 11px "Pretendard Variable"'); await document.fonts.load('800 26px "Pretendard Variable"');
+  await document.fonts.load('650 46px "Pretendard Variable"'); await document.fonts.load('500 20px "Geist Mono"'); await document.fonts.ready;
+  const LC = { term: document.createElement('canvas'), flat: document.createElement('canvas'), label: document.createElement('canvas'), card: document.createElement('canvas') };
+  sc = window.__t3d(LC);
+  makeLayers(sc.CARDZ);
+  for (const nm of LN) { layers[nm].tex.image = LC[nm]; layers[nm].tex.needsUpdate = true; }
+  PAL = sc.RGB.map((c) => new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace));
+  // 실제 화면 판(이미지 + 얇은 테두리 판)
+  const img = $('real'); await img.decode().catch(() => {});
+  const tex = new THREE.Texture(img); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = ANISO; tex.needsUpdate = true;
+  const f = comp(RZ), hh = LH * U * f, ww = hh * (img.naturalWidth / img.naturalHeight);
+  realMesh = new THREE.Group();
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(ww, hh), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, fog: false, transparent: true }));
+  face.position.z = 0.012; face.renderOrder = 30;
+  const back = new THREE.Mesh(panelGeo(ww + 0.06, hh + 0.06, 0.08, 0.1), new THREE.MeshStandardMaterial({ color: 0x0b0e13, roughness: 0.4, metalness: 0.4, transparent: true }));
+  back.renderOrder = 29;
+  realMesh.add(face, back); realMesh.visible = false; scene.add(realMesh);
+})();
+
+const THUMBS = [[700, 330, 10, -12, 7, 0.8, 0], [690, 335, 10, -10, 8, 0.84, 0], [710, 320, 10, -14, 6, 0.78, 0], [680, 340, 10, -8, 9, 0.86, 0], [720, 330, 10, -12, 6, 0.74, 0], [700, 345, 10, -10, 7, 0.82, 0]];
+window.__THUMB_T = T[10][1] + 0.5;   // 시나리오 카드 세 장이 떠 있는 멈춤
+window.renderAt = async (t) => {
+  await boot;
+  window.__thumbCam = THUMBS[Math.min(THUMBS.length - 1, Math.round(t * 30))];
+  frame(window.__THUMB_T);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+};
+await window.renderAt(Q.has('t') ? +Q.get('t') : 0);
+window.__ready = true;
+</script></body></html>

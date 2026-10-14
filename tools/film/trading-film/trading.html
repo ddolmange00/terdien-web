@@ -1,0 +1,238 @@
+<!doctype html>
+<!--
+SPEC v2 — 트레이딩 대표 영상: 연출 차트 → 실제 화면 매치 컷 (motion-video 스킬)
+GOAL   : "실제 시세로 그린 차트가 그대로 실제 데스크가 된다"를 보여 줘서, 연출이 아니라 실제로 돌아가는 제품이라는 것을 24초 안에 납득시킨다.
+OUTPUT : 16:9 1920×1080 · 30fps · 24초 = 720프레임 · 무음 · 반복(끝 0.4초 검정 → 처음 검정)
+LOOK   : 바탕 #0B0B0C, 카드 안 = 데스크 바탕 #0a0a0b · 봉 #ff5a6a/#4d8fff · 이평 #d9a441/#8a8780(데스크와 같음) · 글 #EDEDEE/#A3A3A8 · Pretendard 600/400 · 금색 강조 없음
+MOTION : 그리기 머리 = ease.move 4.6s · 카메라 추적·물러남 = ease.move · 매치 컷 = 0.9s 교차 + 빛줄 한 번 · 등장 = ease.premium 0.9s
+SHOTS  : S1 0.0–3.0 블렌더 모션그래픽 밀어 들어가기 → 검정
+         S2 3.0–8.4 연출 — BTC 4시간봉(실제 시세 547개 중 화면에 보이는 300개)이 왼쪽부터 그려지고 카메라가 그리는 끝을 따라가다 물러남
+         S3 8.4–9.3 실제 화면과 같은 구도로 멈춤, 가격축 눈금
+         S4 9.3–10.3 매치 컷 — 빛줄이 훑으며 연출 → 실제 정지 화면(구간·매물대·호가가 켜짐)
+         S5 10.3–14.4 실제 화면 — 실시간 프레임(호가가 움직임) · 호가 쪽으로 살짝 다가가 이름표
+         S6 14.4–21.4 왼쪽으로 밀리고 주식 데스크 시장 지도(섹터 회전 실제 재생)가 들어옴 · 이름표
+         S7 21.4–24.0 지도 쪽으로 밀어 들어가다 검정
+BANNED : 추천·후보 종목 · 흐림/모자이크 가림 · 엔진 지도·추세·구간 값을 연출로 다시 그리기(crypto 세션 권고) · 계좌·점수 · 시드 없는 무작위
+QA     : 매치 컷 앞뒤(279·285·300) 봉이 실제 봉 위에 정확히 겹치는지 · 그리기 중간(150·200) · 실제 화면(330·400) · 지도(500·620)
+-->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>trading film v2</title>
+<link rel="stylesheet" href="file:///C:/Users/ddolm/orca/terdien-web/public/fonts/pretendard/pretendard.css">
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0B0B0C; }
+  body { font-family: 'Pretendard Variable', Pretendard, sans-serif; color: #EDEDEE; -webkit-font-smoothing: antialiased; }
+  .card { position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 14px; box-shadow: 0 0 0 1px rgba(255,255,255,.07); will-change: transform, opacity; }
+  .stack { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+  .stack > * { position: absolute; left: 0; top: 0; }
+  .card img.src { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+  .full { position: absolute; inset: 0; overflow: hidden; }
+  .full img { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 50% 50%; will-change: transform; }
+  svg.ann { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .chip { position: absolute; left: 22px; top: 20px; display: inline-flex; align-items: center; gap: 9px; padding: 8px 13px 8px 11px; border-radius: 6px;
+          background: rgba(11,11,12,.8); font-size: 16px; font-weight: 550; letter-spacing: -0.01em; white-space: nowrap; }
+  .chip i { width: 7px; height: 7px; border-radius: 50%; background: #7D7D83; }
+  .chip.real i { background: #EDEDEE; }
+  .label { position: absolute; padding: 13px 17px 14px; border-radius: 8px; background: rgba(11,11,12,.86); white-space: nowrap; }
+  .label b { display: block; font-size: 27px; font-weight: 620; letter-spacing: -0.03em; line-height: 1.2; }
+  .label span { display: block; margin-top: 5px; font-size: 18px; font-weight: 420; color: #A3A3A8; letter-spacing: -0.01em; }
+  .cap { position: absolute; left: 96px; bottom: 74px; font-size: 34px; font-weight: 600; letter-spacing: -0.035em; text-shadow: 0 2px 18px rgba(0,0,0,.6); }
+  .cap span { color: #A3A3A8; font-weight: 450; }
+  .sweep { position: absolute; top: 0; bottom: 0; width: 220px; pointer-events: none; background: linear-gradient(90deg, rgba(237,237,238,0), rgba(237,237,238,.16) 50%, rgba(237,237,238,0)); }
+  .veil { position: absolute; inset: 0; background: #0B0B0C; pointer-events: none; }
+  .dbg { position: absolute; right: 14px; bottom: 10px; font: 16px ui-monospace, Consolas, monospace; color: #7D7D83; }
+</style>
+</head>
+<body>
+<div class="full" id="mg"><img id="mgImg" src="../../../data/film/trading/mg.jpg" alt=""><div class="cap" id="mgCap">국장 · 미장 · 코인 <span>— 같은 기준으로 거른다</span></div></div>
+
+<div class="card" id="coinCard">
+  <div class="stack" id="coinStack">
+    <canvas id="chartCv" width="3360" height="1840" style="width:3360px;height:1840px"></canvas>
+    <img id="stillImg" src="../../../data/film/trading/coin-still2.png" style="width:3360px;height:1840px" alt="">
+    <img id="liveImg" style="width:3360px;height:1840px" alt="">
+  </div>
+  <div class="sweep" id="sweep"></div>
+  <svg class="ann" id="coinAnn"></svg>
+  <div class="chip" id="coinChip" style="top:auto;bottom:18px"><i></i><span id="coinChipTx">연출 · 실제 시세로 다시 그린 차트</span></div>
+  <div class="label" id="coinLab"><b>실시간 호가</b><span>바이낸스 공개 깊이 20단</span></div>
+</div>
+
+<div class="card" id="mapCard"><img class="src" id="mapImg" alt=""><div class="chip real" id="mapChip"><i></i>실제 화면 · 시장 지도(국장) · 지난 거래일 재생</div><div class="label" id="mapLab"><b>섹터가 사분면을 돈다</b><span>개선 → 선도 → 약화 → 침체 — 실제 이력</span></div></div>
+
+<div class="veil" id="veil"></div>
+<div class="dbg" id="dbg" hidden></div>
+
+<script type="module">
+import { ease, seg, bezier } from './motion.js';
+const drawEase = bezier(0.3, 0.1, 0.25, 1);   // 그리기 머리: 처음부터 꾸준히, 끝에서 천천히
+import { BARS } from '../../../data/film/trading/bars.js';
+const $ = (id) => document.getElementById(id);
+const FPS = 30, W = 1920, H = 1080;
+const lerp = (a, b, k) => a + (b - a) * k;
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+const E = (t, a, d, f = ease.move) => f(seg(t, a, d));
+
+// ── 실제 화면 좌표(2배 정지 화면 3360×1840 기준, 실측 보정) ──
+// 그림 칸 x 32~2476(1222 CSS) · 보이는 논리 범위 = 마지막 300봉 + 오른쪽 28 → from = N-300, to = N+28 · 봉 중심 = -0.75칸(겹쳐 그려 맞춤)
+// 가격 → y : 88,000 = 250 · 72,000 = 1048 (축 눈금 글자 중심 실측) · 거래량 칸 y 1137~1337
+const N = BARS.length, FROM = N - 300, TO = N + 28, X0 = 32, PW = 2444;
+const xOf = (i) => X0 + ((i - FROM - 0.75) / (TO - FROM)) * PW;
+const yOf = (p) => 4639 - 0.049875 * p;
+const closes = BARS.map((b) => b[4]);
+const ema = (vals, n) => { const k = 2 / (n + 1); let e = null; return vals.map((v, i) => i < n - 1 ? null : (e = e == null ? vals.slice(0, n).reduce((a, b) => a + b, 0) / n : v * k + e * (1 - k))); };
+const E20 = ema(closes, 20), E50 = ema(closes, 50);
+const VMAX = Math.max(...BARS.slice(FROM).map((b) => b[5]));
+const LABELS = [[88000, 250], [86000, 350], [84000, 450], [82000, 550], [80000, 650], [78000, 748], [76000, 848], [74000, 946.5], [72000, 1048]];
+const cv = $('chartCv'), g = cv.getContext('2d');
+
+function drawChart(head, axisK, glowK) {
+  g.fillStyle = '#0a0a0b'; g.fillRect(0, 0, 3360, 1840);
+  g.fillStyle = 'rgba(255,255,255,0.045)';
+  for (const [, y] of LABELS) g.fillRect(X0, Math.round(y), PW, 2);
+  g.fillStyle = '#313137'; g.fillRect(X0, 1135, PW, 2);
+  const hi = Math.floor(head), frac = head - hi;
+  // 거래량(아래 칸)
+  for (let i = FROM; i <= Math.min(hi, N - 1); i++) {
+    const b = BARS[i], k = i === hi ? frac : 1, h = (b[5] / VMAX) * 150 * k;
+    g.fillStyle = b[4] >= b[1] ? 'rgba(255,90,106,0.45)' : 'rgba(77,143,255,0.45)';
+    g.fillRect(Math.round(xOf(i) - 2.6), 1335 - h, 5.2, h);
+  }
+  // 이동평균(머리까지)
+  for (const [arr, col] of [[E50, '#8a8780'], [E20, '#d9a441']]) {
+    g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); let on = false;
+    for (let i = FROM; i <= Math.min(hi, N - 1); i++) { if (arr[i] == null) continue; const x = xOf(i), y = yOf(arr[i]); if (!on) { g.moveTo(x, y); on = true; } else g.lineTo(x, y); }
+    g.stroke();
+  }
+  // 봉: 머리 봉은 시가에서 종가로 자라난다
+  for (let i = FROM; i <= Math.min(hi, N - 1); i++) {
+    const b = BARS[i], k = i === hi ? frac : 1, up = b[4] >= b[1], col = up ? '#ff5a6a' : '#4d8fff', x = xOf(i);
+    const c = lerp(b[1], b[4], k), h = lerp(b[1], Math.max(b[1], b[2] * k + b[1] * (1 - k)), 1), l = lerp(b[1], Math.min(b[1], b[3] * k + b[1] * (1 - k)), 1);
+    g.fillStyle = col; g.fillRect(Math.round(x) - 1, yOf(h), 2, yOf(l) - yOf(h));
+    const y1 = yOf(Math.max(b[1], c)), y2 = yOf(Math.min(b[1], c)); g.fillRect(Math.round(x - 2.6), y1, 5.2, Math.max(2, y2 - y1));
+  }
+  // 그리는 끝의 빛줄(연출)
+  if (glowK > 0 && hi >= FROM) {
+    const x = xOf(Math.min(hi, N - 1)), gr = g.createLinearGradient(0, 228, 0, 1135);
+    gr.addColorStop(0, 'rgba(237,237,238,0)'); gr.addColorStop(0.5, `rgba(237,237,238,${0.30 * glowK})`); gr.addColorStop(1, 'rgba(237,237,238,0)');
+    g.fillStyle = gr; g.fillRect(x + 6, 228, 3, 907);
+    const b = BARS[Math.min(hi, N - 1)], yc = yOf(lerp(b[1], b[4], hi >= N - 1 ? 1 : frac));
+    const rg = g.createRadialGradient(x, yc, 0, x, yc, 44); rg.addColorStop(0, `rgba(237,237,238,${0.2 * glowK})`); rg.addColorStop(1, 'rgba(237,237,238,0)');
+    g.fillStyle = rg; g.fillRect(x - 44, yc - 44, 88, 88);
+  }
+  // 가격축 눈금
+  if (axisK > 0) { g.fillStyle = `rgba(125,125,131,${axisK})`; g.font = '22px "IBM Plex Mono", Consolas, monospace'; g.textBaseline = 'middle';
+    for (const [p, y] of LABELS) g.fillText(p.toLocaleString('en-US', { minimumFractionDigits: 1 }), 2500, y); }
+}
+
+// ── 카드 ──
+const CARDS = {
+  coin: { el: $('coinCard'), stack: $('coinStack'), ann: $('coinAnn'), sw: 3360, sh: 1840, w: 1720, h: 942, ink: '#EDEDEE' },
+  map: { el: $('mapCard'), img: $('mapImg'), sw: 1430, sh: 722, w: 1560, h: 788 },
+};
+for (const c of Object.values(CARDS)) { c.x0 = (W - c.w) / 2; c.y0 = (H - c.h) / 2; c.el.style.width = c.w + 'px'; c.el.style.height = c.h + 'px'; }
+CARDS.coin.el.style.background = '#0a0a0b'; CARDS.map.el.style.background = '#f4f4f2';
+CARDS.map.img.style.width = '1430px'; CARDS.map.img.style.height = '722px';
+function cam(c, cx, cy, z) {
+  const s = Math.min(c.w / c.sw, c.h / c.sh) * z;
+  let tx = c.w / 2 - cx * s, ty = c.h / 2 - cy * s;
+  tx = Math.min(0, Math.max(c.w - c.sw * s, tx)); ty = Math.min(0, Math.max(c.h - c.sh * s, ty));
+  (c.stack || c.img).style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+  c.s = s; c.tx = tx; c.ty = ty;
+}
+const toCard = (c, x, y) => [c.tx + x * c.s, c.ty + y * c.s];
+function place(c, dx, dy, op, sc = 1) {
+  c.el.style.opacity = op; c.el.style.transform = `translate(${c.x0 + dx}px, ${c.y0 + dy}px) scale(${sc})`;
+  c.el.style.transformOrigin = `${c.w / 2}px ${c.h / 2}px`; c.el.style.visibility = op > 0.001 ? 'visible' : 'hidden';
+}
+const chipK = (el, k) => { el.style.opacity = ease.enter(clamp01(k)); el.style.transform = `translateY(${8 * (1 - ease.enter(clamp01(k)))}px)`; };
+function annotate(c, rect, lab, labPos, k) {
+  const svg = c.ann;
+  if (k <= 0) { svg.innerHTML = ''; lab.style.opacity = 0; return; }
+  const [x0, y0] = toCard(c, rect[0], rect[1]), [x1, y1] = toCard(c, rect[0] + rect[2], rect[1] + rect[3]);
+  const kr = clamp01(k / 0.55), kl = clamp01((k - 0.35) / 0.65), per = 2 * ((x1 - x0) + (y1 - y0));
+  const lw = lab.offsetWidth, lh = lab.offsetHeight, [lx, ly] = labPos(x0, y0, x1, y1, lw, lh);
+  const lcx = lx + lw / 2, lcy = ly + lh / 2, rcx = (x0 + x1) / 2, rcy = (y0 + y1) / 2;
+  const sx = Math.min(x1, Math.max(x0, lcx)), sy = Math.min(y1, Math.max(y0, lcy)), bx = Math.min(lx + lw, Math.max(lx, rcx)), by = Math.min(ly + lh, Math.max(ly, rcy));
+  const len = Math.hypot(bx - sx, by - sy), kd = clamp01(kl * 1.6);
+  svg.innerHTML = `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="rgba(237,237,238,${0.05 * kr})" stroke="${c.ink}" stroke-width="1.5" stroke-dasharray="${per}" stroke-dashoffset="${per * (1 - kr)}"/>`
+    + `<line x1="${sx}" y1="${sy}" x2="${bx}" y2="${by}" stroke="${c.ink}" stroke-width="1.5" stroke-dasharray="${len}" stroke-dashoffset="${len * (1 - kd)}"/><circle cx="${sx}" cy="${sy}" r="${4 * kr}" fill="${c.ink}"/>`;
+  lab.style.left = lx + 'px'; lab.style.top = (ly + 10 * (1 - ease.enter(kl))) + 'px'; lab.style.opacity = ease.enter(kl);
+}
+
+// 이미지열(실시간 프레임 304장 · 지도 317장) — 필요한 장만 불러 디코드
+const seqSrc = (dir, n, i) => `../../../data/film/trading/${dir}/${String(Math.min(n, Math.max(1, i))).padStart(4, '0')}.jpg`;
+const last = {};
+async function setSeq(img, dir, n, i) { const src = seqSrc(dir, n, i); if (last[dir] === src) return; last[dir] = src; img.src = src; await img.decode().catch(() => {}); }
+
+window.renderAt = async (t) => {
+  // S1 모션그래픽
+  const mgOn = t < 3.05;
+  $('mg').style.visibility = mgOn ? 'visible' : 'hidden';
+  if (mgOn) {
+    $('mgImg').style.transform = `scale(${lerp(1.0, 1.07, E(t, 0, 3.0))})`;
+    $('mgCap').style.opacity = ease.enter(seg(t, 0.9, 0.8)) * (1 - seg(t, 2.3, 0.5));
+    $('mgCap').style.transform = `translateY(${14 * (1 - ease.enter(seg(t, 0.9, 0.8)))}px)`;
+  }
+  $('veil').style.opacity = Math.max(1 - seg(t, 0.3, 0.35), seg(t, 2.5, 0.5) * (1 - seg(t, 3.0, 0.4)), seg(t, 23.6, 0.4));
+
+  // S2~S5 코인 데스크 카드(연출 차트 → 실제)
+  const K = CARDS.coin;
+  if (t >= 2.95 && t < 15.1) {
+    const kout = E(t, 14.4, 0.6, ease.move);
+    place(K, -W * 1.05 * kout, 0, 1, 1);
+    // 그리기 머리: 3.3~7.9초에 보이는 첫 봉 → 마지막 봉
+    const head = lerp(FROM - 1, N - 1 + 0.999, drawEase(seg(t, 3.05, 4.85)));
+    const axisK = ease.enter(seg(t, 7.6, 0.8)), glowK = seg(t, 3.1, 0.4) * (1 - seg(t, 7.8, 0.5));
+    drawChart(head, axisK, glowK);
+    // 카메라: 처음엔 그리는 끝을 크게 따라가다(2.6배) 물러나 실제 화면과 같은 전체 구도(1배)로
+    const hx = xOf(Math.min(Math.floor(head), N - 1)), hb = BARS[Math.min(Math.max(Math.floor(head), FROM), N - 1)];
+    const kz = E(t, 5.6, 2.8, ease.move);
+    cam(K, lerp(hx - 160, 1680, kz), lerp(yOf(hb[4]) + 100, 920, kz), lerp(3.2, 1.0, kz));
+    // 매치 컷 9.3~10.3: 실제 정지 화면이 겹쳐 올라오고 빛줄이 한 번 훑는다 → 10.3 이후 실시간 프레임
+    const kc = E(t, 9.3, 0.9, ease.move);
+    $('stillImg').style.opacity = kc;
+    const sw = seg(t, 9.25, 1.0); $('sweep').style.opacity = sw > 0 && sw < 1 ? Math.sin(Math.PI * sw) : 0; $('sweep').style.transform = `translateX(${lerp(-260, K.w + 40, ease.move(sw))}px)`;
+    const kl = seg(t, 10.3, 0.3);
+    if (t >= 10.3) await setSeq($('liveImg'), 'live', 304, 1 + Math.floor((t - 10.3) * FPS));
+    $('liveImg').style.opacity = kl;
+    $('liveImg').style.visibility = t >= 10.3 ? 'visible' : 'hidden';
+    // 칩: 연출 → 실제
+    const real = t >= 9.8;
+    $('coinChip').classList.toggle('real', real); $('coinChipTx').textContent = real ? '실제 화면 · 코인 데스크 · 공개 시세' : '연출 · 실제 시세로 다시 그린 차트';
+    chipK($('coinChip'), real ? seg(t, 9.8, 0.5) - seg(t, 14.2, 0.3) : seg(t, 3.6, 0.6) - seg(t, 9.3, 0.4));
+    // 실제 화면: 호가 쪽으로 살짝 다가가며 이름표
+    if (t >= 11.2) { const kp = E(t, 11.2, 1.6, ease.move); cam(K, lerp(1680, 2400, kp), lerp(920, 860, kp), lerp(1.0, 1.18, kp)); }
+    annotate(K, [2676, 120, 650, 1300], $('coinLab'), (x0, y0, x1, y1, lw, lh) => [x0 - lw - 64, (y0 + y1) / 2 - lh / 2], seg(t, 12.2, 0.9) * (1 - seg(t, 14.0, 0.35)));
+  } else place(K, 0, 0, 0);
+
+  // S6~S7 시장 지도
+  const M = CARDS.map;
+  if (t >= 14.35) {
+    const kin = E(t, 14.4, 0.6, ease.move);
+    place(M, W * 1.05 * (1 - kin), 0, 1, 1);
+    await setSeq(M.img, 'map', 317, 1 + Math.floor((t - 14.4) * FPS * 1.45));
+    const kz = E(t, 17.6, 3.6, ease.move);
+    cam(M, lerp(715, 480, kz), lerp(361, 340, kz), lerp(1.0, 1.42, kz));
+    chipK($('mapChip'), seg(t, 14.9, 0.6) - seg(t, 23.2, 0.3));
+    const lab = $('mapLab'), k = seg(t, 18.4, 0.9) * (1 - seg(t, 23.0, 0.3));
+    lab.style.left = '28px'; lab.style.top = (M.h - lab.offsetHeight - 28 + 10 * (1 - ease.enter(clamp01(k)))) + 'px'; lab.style.opacity = ease.enter(clamp01(k));
+  } else place(M, 0, 0, 0);
+
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  if (new URLSearchParams(location.search).has('debug')) { const d = $('dbg'); d.hidden = false; d.textContent = `f ${Math.round(t * FPS)} · ${t.toFixed(2)}s`; }
+};
+
+await document.fonts.load('620 27px "Pretendard Variable"'); await document.fonts.load('420 18px "Pretendard Variable"'); await document.fonts.ready;
+await Promise.all([$('mgImg'), $('stillImg')].map((i) => i.decode().catch(() => {})));
+await window.renderAt(0);
+window.__ready = true;
+if (!new URLSearchParams(location.search).has('t')) {
+  const t0 = performance.now();
+  const loop = async () => { await window.renderAt(((performance.now() - t0) / 1000) % 24); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

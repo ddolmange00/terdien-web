@@ -1,3 +1,21 @@
 # 해시가 붙은 빌드 산출물은 1년 캐시
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
+
+# 사이트 전용 글꼴(빌드 때 해시 이름) — 1년
+/fonts/wanted/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# 그 밖의 글꼴 = 이름이 바뀌지 않는 고정 파일 — 30일. 한국 접속이 해외 거점(LAX)을 거치는 동안 페이지를 옮길 때마다 다시 확인하지 않게
+/fonts/pretendard/*
+  Cache-Control: public, max-age=2592000
+/fonts/geist-mono/*
+  Cache-Control: public, max-age=2592000
+/fonts/b612/*
+  Cache-Control: public, max-age=2592000
+
+# 영상·포스터·장면 자산 = 배포 때 같은 이름으로 바뀔 수 있다 — 10분만(한 번 둘러보는 동안은 다시 묻지 않고, 새 배포는 곧 보인다)
+/media/*
+  Cache-Control: public, max-age=600
+/films/*
+  Cache-Control: public, max-age=600

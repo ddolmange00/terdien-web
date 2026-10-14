@@ -1,0 +1,46 @@
+{
+ "center": [
+  37.42,
+  128.512
+ ],
+ "size": [
+  2048,
+  1600
+ ],
+ "spacing": 27.5,
+ "h_lo": 188.0,
+ "h_step": 0.5,
+ "tex": [
+  4096,
+  3200
+ ],
+ "far": {
+  "size": [
+   1000,
+   1000
+  ],
+  "spacing": 200.0,
+  "h_step": 2.0
+ },
+ "lc": {
+  "size": [
+   4096,
+   3200
+  ],
+  "0": "other",
+  "1": "tree",
+  "2": "grass/shrub",
+  "3": "crop",
+  "4": "built",
+  "5": "bare",
+  "6": "water",
+  "7": "wetland",
+  "format": "gzip(번호 바이트 W×H, 행 0 = 북쪽)"
+ },
+ "axes": "x = 동쪽 +, z = 남쪽 +, 원점 = 구역 중심. 행 0 = 북쪽 끝. 고도 = gzip([첫 행 int16][첫 열 int16][2차원 차분 int8]) → 열 누적·행 누적 → h_lo + q × h_step (m)",
+ "sources": {
+  "dem": "Copernicus DEM GLO-30 (N37E128 + COG overviews for far ring)",
+  "color": "Sentinel-2 L2A S2C_MSIL2A_20251028T021821_N0511_R003_T52SDG B04/B03/B02 (L2A already terrain-corrected; no extra correction)",
+  "landcover": "ESA WorldCover 10m 2021 v200 (N36E126)"
+ }
+}

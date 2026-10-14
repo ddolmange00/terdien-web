@@ -1,0 +1,269 @@
+<!doctype html>
+<!--
+SPEC — 헬기 비행시간 기록 앱 대표 영상 (motion-video 스킬)
+GOAL   : "버튼만 누르면 비행시간이 주간·야간으로 저절로 나뉘어 쌓인다"를 15초 안에, 실제 앱 화면으로 납득시킨다.
+OUTPUT : 16:9 1920×1080(사례 첫 화면) · ?tall = 4:5 1080×1350(진열 포스터) · 30fps · 15초 = 450프레임 · 무음 · 반복(끝 0.4초 검정 → 처음 검정)
+LOOK   : 바탕 #0B0B0C + 휴대폰 뒤 약한 빛 · 휴대폰 틀 #050505 · 앱 색 그대로(청록 #36CEBF, 칸 #0D1013, 테두리 #2A323B, 지도 #1F2020)
+         글자 = Pretendard(한글) · Geist Mono(숫자) — 앱의 시스템 글꼴과 가장 가까운 것
+MOTION : 화면 넘김 0.28s 교차 · 시트 = ease.premium 0.6s 아래에서 위로 · 카메라 = ease.move · 누름 표시 = 0.18s 눌림 + 0.5s 고리
+SHOTS  : S1 0.0–3.0  [실제] 시작 화면(원본 8.3~11.2초) — H225 선화가 다가오고 '비행시간'
+         S2 3.0–5.0  [실제] 기록 '대기 중' → '시동'을 누름
+         S3 5.0–6.6  [실제] '지상 · 엔진 ON', 시간이 흐르기 시작 → '이륙'을 누름
+         S4 6.6–10.4 [재구성] 비행 중 지도 — 헬기가 SIM00 → SIM01 로, 남은 거리·시간이 줄고, 카메라가 아래 정보 칸으로
+         S5 10.4–12.0 [실제] 착륙 뒤 기록 — 실 비행 00:12 · 야간 00:13 → '시동종료'를 누름
+         S6 12.0–13.3 [실제] '저장됨' 시트가 올라옴
+         S7 13.3–15.0 [실제] 아카이브 요약 — 전체 비행시간과 주간/야간 막대로 다가감 → 검정
+BANNED : 실제 지명·좌표(D-12: 기록 화면은 위치 줄을 걷어 낸 사본, 지도는 지명 없이 다시 그림) · 흐림/모자이크 · 숫자 강조 주석 · 시드 없는 무작위
+QA     : 0·45(시작 화면) · 130(시동 누름) · 185(이륙 누름) · 230·290(지도) · 330(착륙) · 375(시트) · 430(요약) · 449(끝 검정)
+-->
+<html lang="ko" data-tall>
+<head>
+<meta charset="utf-8">
+<title>flight film</title>
+<link rel="stylesheet" href="file:///C:/Users/ddolm/orca/terdien-web/public/fonts/pretendard/pretendard.css">
+<style>
+  @font-face { font-family: 'Geist Mono'; font-weight: 400 500; src: url('../../../public/fonts/geist-mono/GeistMono-latin.woff2') format('woff2'); }
+  html, body { margin: 0; overflow: hidden; background: #0B0B0C; }
+  body { width: 1920px; height: 1080px; font-family: 'Pretendard Variable', Pretendard, sans-serif; -webkit-font-smoothing: antialiased; }
+  body.tall { width: 1080px; height: 1350px; }
+  #stage { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(46% 62% at 50% 52%, #17191b 0%, #0f1011 48%, #0B0B0C 100%); }
+  #cam { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+  /* 휴대폰: 화면 1080×2400(앱 화면 픽셀 그대로) + 틀 28 */
+  #phone { position: absolute; left: 0; top: 0; width: 1136px; height: 2456px; border-radius: 124px; background: #050505;
+           box-shadow: 0 0 0 3px #2a2a2e, 0 120px 220px -80px #000; }
+  #screen { position: absolute; left: 28px; top: 28px; width: 1080px; height: 2400px; border-radius: 98px; overflow: hidden; background: #000; isolation: isolate; }
+  .scr { position: absolute; left: 0; top: 0; width: 1080px; height: 2400px; will-change: opacity, transform; }
+  #dim { position: absolute; inset: 0; background: #000; opacity: 0; }
+  #sheet { position: absolute; left: 0; top: 1029px; width: 1080px; height: 1127px; background: url('../../../data/film/flight/stopped.png') 0 -1029px / 1080px 2400px no-repeat;
+           will-change: transform; }
+  #sheetNav { position: absolute; left: 0; top: 2156px; width: 1080px; height: 244px; background: url('../../../data/film/flight/navbar.png') 0 0 / 1080px 244px no-repeat; }
+  /* 비행 중 지도(재구성) — 앱과 같은 배치·색, 지명 없음 */
+  #map { background: #1f2020; }
+  #map svg { position: absolute; inset: 0; }
+  .pan { position: absolute; background: #0d1013; border: 3px solid #2a323b; border-radius: 22px; box-sizing: border-box; }
+  .t { position: absolute; white-space: nowrap; color: #e8edf1; }
+  .g { color: #9aa6b1; }
+  .m { font-family: 'Geist Mono', ui-monospace, monospace; letter-spacing: 0; font-feature-settings: "tnum"; }
+  .chipS { position: absolute; top: 1895px; height: 130px; border-radius: 16px; display: grid; place-items: center; font-family: 'Geist Mono', monospace; font-size: 44px; }
+  #tap { position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; background: rgba(255,255,255,.34); opacity: 0; pointer-events: none; }
+  #ring { position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; border: 5px solid rgba(255,255,255,.7); box-sizing: border-box; opacity: 0; pointer-events: none; }
+  .veil { position: absolute; inset: 0; background: #0B0B0C; pointer-events: none; }
+  .dbg { position: absolute; right: 14px; bottom: 10px; font: 16px ui-monospace, Consolas, monospace; color: #7D7D83; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="cam">
+    <div id="phone">
+      <div id="screen">
+        <img class="scr" id="splash" alt="">
+        <img class="scr" id="pre" src="../../../data/film/flight/preflight.png" alt="">
+        <img class="scr" id="gnd" src="../../../data/film/flight/ground.png" alt="">
+        <div class="scr" id="map">
+          <svg viewBox="0 0 1080 2400" width="1080" height="2400" id="mapSvg"></svg>
+          <img src="../../../data/film/flight/statusbar.png" style="position:absolute;left:0;top:0;width:1080px;height:100px" alt="">
+          <!-- 위 칸: 비행 상태(좌표 줄은 싣지 않는다 — D-12) -->
+          <div class="pan" style="left:32px;top:150px;width:1016px;height:200px"></div>
+          <div class="t" style="left:66px;top:186px;font-size:46px;font-weight:700;color:#36cebf">비행중</div>
+          <div class="t g" style="left:206px;top:192px;font-size:40px">GPS 정상 · ±5m</div>
+          <div class="t m" style="right:146px;top:166px;font-size:84px;font-weight:500;letter-spacing:-.02em" id="tBig">00:00</div>
+          <div class="t m g" style="right:66px;top:196px;font-size:44px" id="tSec">:17</div>
+          <div class="t g" style="left:66px;top:272px;font-size:38px">맑음 9° · 바람 000°/4kt</div>
+          <div class="t m g" style="right:66px;top:274px;font-size:38px" id="clock">02:17</div>
+          <!-- 아래 칸: 다음 지점 -->
+          <div class="pan" style="left:32px;top:1565px;width:1016px;height:560px"></div>
+          <div class="t g" style="left:72px;top:1600px;font-size:38px">다음 지점</div>
+          <div class="t m" style="left:72px;top:1650px;font-size:68px;font-weight:500">SIM01</div>
+          <div class="t g" style="left:301px;top:1676px;font-size:38px">SIMNORTH</div>
+          <div class="t m" style="right:150px;top:1628px;font-size:92px;font-weight:500" id="dist">2.0</div>
+          <div class="t m g" style="right:72px;top:1672px;font-size:42px">NM</div>
+          <div class="t g" style="left:72px;top:1748px;font-size:36px">방향</div>
+          <div class="t g" style="left:300px;top:1748px;font-size:36px">남은 시간</div>
+          <div class="t g" style="left:528px;top:1748px;font-size:36px">도착</div>
+          <div class="t g" style="left:787px;top:1748px;font-size:36px">전체 남음</div>
+          <div class="t m" style="left:72px;top:1796px;font-size:58px;font-weight:500">061<span class="g" style="font-size:34px">°M</span></div>
+          <div class="t" style="left:300px;top:1794px;font-size:58px;font-weight:700" id="ete">10분</div>
+          <div class="t m" style="left:528px;top:1796px;font-size:58px;font-weight:500" id="eta">02:26</div>
+          <div class="t m" style="left:787px;top:1796px;font-size:58px;font-weight:500" id="tot">3.9<span class="g" style="font-size:34px">NM</span></div>
+          <div class="t g" style="left:94px;top:1930px;font-size:42px">출발</div>
+          <div class="t g" style="left:192px;top:1932px;font-size:40px">›</div>
+          <div class="chipS" style="left:217px;width:155px;background:#36cebf;color:#08201d">SIM01</div>
+          <div class="t g" style="left:382px;top:1932px;font-size:40px">›</div>
+          <div class="chipS" style="left:407px;width:155px;background:#1b2128;color:#d6dde3">SIM02</div>
+          <div class="t m g" style="left:72px;top:2044px;font-size:38px" id="last">SIM02 도착 02:35</div>
+          <img src="../../../data/film/flight/navbar.png" style="position:absolute;left:0;top:2156px;width:1080px;height:244px" alt="">
+        </div>
+        <img class="scr" id="land" src="../../../data/film/flight/landed.png" alt="">
+        <div class="scr" id="sheetWrap"><div id="dim"></div><div id="sheet"></div><div id="sheetNav"></div></div>
+        <img class="scr" id="stop" src="../../../data/film/flight/stopped.png" alt="">
+        <img class="scr" id="arch" src="../../../data/film/flight/archive-timeline.png" alt="">
+        <div id="tap"></div><div id="ring"></div>
+      </div>
+    </div>
+  </div>
+  <div class="veil" id="veil"></div>
+  <div class="dbg" id="dbg" hidden></div>
+</div>
+
+<script type="module">
+import { ease, seg, rng } from './motion.js';
+const $ = (id) => document.getElementById(id);
+const FPS = 30, DUR = 15;
+const TALL = new URLSearchParams(location.search).has('tall') || document.documentElement.hasAttribute('data-tall');
+if (TALL) document.body.classList.add('tall');
+const VW = TALL ? 1080 : 1920, VH = TALL ? 1350 : 1080;
+const lerp = (a, b, k) => a + (b - a) * k;
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const E = (t, s, d, f = ease.premium) => f(seg(t, s, d));
+
+// 휴대폰 크기: 화면 높이의 88%(16:9) · 92%(4:5)
+const PH = 2456, PW = 1136;
+const S0 = (VH * (TALL ? 0.92 : 0.88)) / PH;
+// 카메라: 화면 좌표(앱 화면 픽셀, 0~1080 × 0~2400)의 초점 (fx, fy)를 영상의 (cx, cy)에 두고 배율 z
+function cam(fx, fy, z, cx = VW / 2, cy = VH / 2) {
+  const s = S0 * z;
+  const px = 28 + fx, py = 28 + fy;   // 틀 안 화면 원점
+  $('cam').style.transform = `translate(${cx - px * s}px, ${cy - py * s}px) scale(${s})`;
+}
+
+// ── 지도(재구성): 지명·도로 번호 없이 바탕·물길·길만. 시드 고정 ──
+const SIM = { s0: [544, 940], s1: [536, 650], s2: [770, 674] };
+(function drawMap() {
+  const r = rng(7);
+  const roads = [];
+  // 큰 길 둘(밝은 회색) + 작은 길 여럿(어두운 회색)
+  const big = ['M -40 1180 C 220 1120, 380 1010, 560 1020 S 900 1100, 1120 980', 'M 300 -40 C 330 260, 470 420, 520 700 S 600 1260, 520 1560'];
+  big.forEach(d => roads.push(`<path d="${d}" fill="none" stroke="#141515" stroke-width="22" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#3a3c3f" stroke-width="12" stroke-linecap="round"/>`));
+  for (let i = 0; i < 26; i++) {
+    const x0 = r() * 1080, y0 = 120 + r() * 1420, a = r() * Math.PI * 2, L = 140 + r() * 360;
+    const x1 = x0 + Math.cos(a) * L, y1 = y0 + Math.sin(a) * L, bx = (x0 + x1) / 2 + (r() - .5) * 160, by = (y0 + y1) / 2 + (r() - .5) * 160;
+    roads.push(`<path d="M ${x0.toFixed(0)} ${y0.toFixed(0)} Q ${bx.toFixed(0)} ${by.toFixed(0)} ${x1.toFixed(0)} ${y1.toFixed(0)}" fill="none" stroke="#2b2c2d" stroke-width="${(3 + r() * 3).toFixed(1)}" stroke-linecap="round"/>`);
+  }
+  // 숲(조금 더 어두운 초록 기운 덩어리)
+  const woods = [];
+  for (let i = 0; i < 9; i++) woods.push(`<ellipse cx="${(r() * 1080).toFixed(0)}" cy="${(160 + r() * 1400).toFixed(0)}" rx="${(140 + r() * 220).toFixed(0)}" ry="${(90 + r() * 160).toFixed(0)}" fill="#1c221e" opacity=".75"/>`);
+  // 물길(오른쪽 위에서 내려오는 강)
+  const river = 'M 1130 -20 C 1000 160, 960 330, 880 520 C 800 720, 840 900, 960 1080 C 1060 1240, 1040 1420, 1130 1560';
+  const svg = `
+    <defs><filter id="soft"><feGaussianBlur stdDeviation="30"/></filter></defs>
+    <g filter="url(#soft)">${woods.join('')}</g>
+    <path d="${river}" fill="none" stroke="#2c323d" stroke-width="86" stroke-linecap="round"/>
+    <path d="${river}" fill="none" stroke="#323946" stroke-width="54" stroke-linecap="round"/>
+    ${roads.join('')}
+    <line id="legDash" x1="${SIM.s1[0]}" y1="${SIM.s1[1]}" x2="${SIM.s2[0]}" y2="${SIM.s2[1]}" stroke="#9fb3bf" stroke-width="7" stroke-dasharray="22 16" opacity=".85"/>
+    <line x1="${SIM.s0[0]}" y1="${SIM.s0[1]}" x2="${SIM.s1[0]}" y2="${SIM.s1[1]}" stroke="#36cebf" stroke-width="9" stroke-linecap="round"/>
+    <path id="trail" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity=".9"/>
+    <circle cx="${SIM.s1[0]}" cy="${SIM.s1[1]}" r="24" fill="#0d1013" stroke="#36cebf" stroke-width="8"/>
+    <circle cx="${SIM.s2[0]}" cy="${SIM.s2[1]}" r="22" fill="#0d1013" stroke="#c9d3da" stroke-width="7"/>
+    <circle cx="${SIM.s0[0]}" cy="${SIM.s0[1]}" r="9" fill="#e8edf1"/>
+    <g font-family="Geist Mono, monospace" font-size="34" font-weight="500" fill="#e8edf1" stroke="#1f2020" stroke-width="8" paint-order="stroke">
+      <text x="${SIM.s1[0] - 4}" y="${SIM.s1[1] + 70}">SIM01</text><text x="${SIM.s2[0] + 12}" y="${SIM.s2[1] + 74}">SIM02</text><text x="${SIM.s0[0] + 26}" y="${SIM.s0[1] + 48}">SIM00</text>
+    </g>
+    <g id="heli">
+      <circle r="66" fill="#36cebf" opacity=".22"/><circle r="66" fill="none" stroke="#36cebf" stroke-width="5"/>
+      <g fill="#f2f5f7"><ellipse rx="13" ry="30"/><rect x="-3.5" y="18" width="7" height="44" rx="3"/><rect x="-14" y="56" width="28" height="6" rx="3"/></g>
+      <g id="rotor" stroke="#f2f5f7" stroke-width="5" stroke-linecap="round" opacity=".85"><line x1="-54" y1="0" x2="54" y2="0"/><line x1="0" y1="-54" x2="0" y2="54"/></g>
+    </g>`;
+  $('mapSvg').innerHTML = svg;
+})();
+
+// 누름 표시: 화면 좌표 (x, y)를 t0에 누른다
+function tapAt(t, t0, x, y) {
+  const k = t - t0;
+  if (k < -0.2 || k > 0.75) return false;
+  const tap = $('tap'), ring = $('ring');
+  tap.style.left = ring.style.left = x + 'px'; tap.style.top = ring.style.top = y + 'px';
+  const down = clamp01((k + 0.2) / 0.2), up = clamp01((k - 0.12) / 0.3);
+  tap.style.opacity = (down * (1 - up)).toFixed(3);
+  tap.style.transform = `scale(${lerp(0.7, 1, ease.premium(down)) * lerp(1, 0.86, up)})`;
+  const rk = clamp01(k / 0.6);
+  ring.style.opacity = (k >= 0 ? (1 - rk) * 0.9 : 0).toFixed(3);
+  ring.style.transform = `scale(${lerp(0.9, 2.1, ease.enter(rk))})`;
+  return true;
+}
+
+let lastSplash = '';
+async function setSplash(i) {
+  const src = `../../../data/film/flight/splash/${String(Math.min(87, Math.max(1, i))).padStart(4, '0')}.jpg`;
+  if (src === lastSplash) return; lastSplash = src; $('splash').src = src; await $('splash').decode().catch(() => {});
+}
+const fmt2 = (n) => String(Math.floor(n)).padStart(2, '0');
+const show = (id, op) => { const el = $(id); el.style.opacity = op.toFixed(3); el.style.visibility = op > 0.001 ? 'visible' : 'hidden'; };
+
+window.renderAt = async (t) => {
+  // 화면 차례(교차 0.28초)
+  const X = 0.28;
+  const a = (s, e) => clamp01(seg(t, s, X)) * (1 - clamp01(seg(t, e, X)));   // s에 들어와 e에 나감(다음 화면이 위에 덮이므로 나감은 겹친 뒤)
+  await setSplash(1 + Math.floor(t * FPS));
+  show('splash', t < 3.0 + X ? 1 : 0);
+  show('pre', t >= 2.9 && t < 5.0 + X ? clamp01(seg(t, 2.9, 0.4)) : 0);
+  show('gnd', t >= 4.75 && t < 6.6 + X ? clamp01(seg(t, 4.75, 0.22)) : 0);
+  show('map', t >= 6.45 && t < 10.4 + X ? clamp01(seg(t, 6.45, 0.3)) : 0);
+  show('land', t >= 10.3 && t < 13.3 ? clamp01(seg(t, 10.3, 0.3)) : 0);
+  show('sheetWrap', t >= 11.95 && t < 12.9 ? 1 : 0);
+  show('stop', t >= 12.75 && t < 13.3 + X ? clamp01(seg(t, 12.75, 0.18)) : 0);
+  show('arch', t >= 13.2 ? clamp01(seg(t, 13.2, 0.32)) : 0);
+
+  // 시트: 어두워지며 아래에서 위로
+  if (t >= 11.95) {
+    const ks = E(t, 11.95, 0.6, ease.premium);
+    $('dim').style.opacity = (0.62 * clamp01(seg(t, 11.95, 0.35))).toFixed(3);
+    $('sheet').style.transform = `translateY(${lerp(1127, 0, ks)}px)`;
+  }
+
+  // 지도: 헬기 이동(SIM00 → SIM01 의 15% → 82%), 회전 날개, 지나온 길, 숫자
+  if (t >= 6.4 && t < 10.8) {
+    const p = lerp(0.15, 0.82, ease.move(seg(t, 6.5, 3.8)));
+    const hx = lerp(SIM.s0[0], SIM.s1[0], p), hy = lerp(SIM.s0[1], SIM.s1[1], p);
+    $('heli').setAttribute('transform', `translate(${hx.toFixed(1)} ${hy.toFixed(1)})`);
+    $('rotor').setAttribute('transform', `rotate(${((t * 1440) % 360).toFixed(1)})`);
+    $('trail').setAttribute('d', `M ${SIM.s0[0]} ${SIM.s0[1]} L ${hx.toFixed(1)} ${hy.toFixed(1)}`);
+    const sec = lerp(17, 560, seg(t, 6.5, 3.8));
+    $('tBig').textContent = `00:${fmt2(sec / 60)}`; $('tSec').textContent = `:${fmt2(sec % 60)}`;
+    $('clock').textContent = `02:${fmt2(17 + sec / 60)}`;
+    const q = seg(t, 6.5, 3.8);
+    const d = lerp(2.0, 0.5, ease.move(q));
+    $('dist').textContent = d.toFixed(1);
+    $('ete').textContent = `${Math.max(1, Math.round(lerp(10, 2, ease.move(q))))}분`;
+    $('eta').textContent = `02:${fmt2(lerp(26, 19, ease.move(q)))}`;
+    $('tot').innerHTML = `${(d + 1.9).toFixed(1)}<span class="g" style="font-size:34px">NM</span>`;
+    $('last').textContent = `SIM02 도착 02:${fmt2(lerp(35, 21, ease.move(q)))}`;
+  }
+
+  // 누름
+  let tapped = tapAt(t, 4.45, 540, 1866)          // 시동
+            || tapAt(t, 6.15, 540, 1474)          // 이륙
+            || tapAt(t, 11.6, 540, 1884);         // 시동종료
+  if (!tapped) { $('tap').style.opacity = 0; $('ring').style.opacity = 0; }
+
+  // 카메라(앱 화면 좌표의 초점, 배율)
+  let fx = 540, fy = 1200, z = 1;
+  if (t < 3.0) { z = lerp(1.0, 1.04, seg(t, 0, 3.0)); }
+  else if (t < 5.0) { const k = E(t, 3.0, 1.5, ease.move); fx = 540; fy = lerp(1200, 1420, k); z = lerp(1.04, 1.32, k); }
+  else if (t < 6.5) { const k = E(t, 5.0, 1.2, ease.move); fx = 540; fy = lerp(1420, 1150, k); z = lerp(1.32, 1.36, k); }
+  else if (t < 10.4) {
+    const k0 = E(t, 6.5, 0.7, ease.move), k1 = E(t, 8.4, 1.4, ease.move);
+    fx = 540; fy = lerp(lerp(1150, 1200, k0), 1820, k1); z = lerp(lerp(1.36, 1.0, k0), 1.72, k1);
+  } else if (t < 12.0) { const k = E(t, 10.4, 0.7, ease.move); fx = 540; fy = lerp(1820, 1300, k); z = lerp(1.72, 1.3, k); }
+  else if (t < 13.3) { const k = E(t, 12.0, 0.8, ease.move); fx = 540; fy = lerp(1300, 1520, k); z = lerp(1.3, 1.12, k); }
+  else { const k = E(t, 13.3, 1.4, ease.move); fx = 540; fy = lerp(1520, 520, k); z = lerp(1.12, TALL ? 1.75 : 1.95, k); }
+  cam(fx, fy, z);
+
+  // 시작·끝 검정(끝 0.4초 = 반복 이음)
+  $('veil').style.opacity = seg(t, DUR - 0.45, 0.4).toFixed(3);   // 시작 화면 첫 장이 원래 어둡다 — 끝만 검정으로 닫아 반복 이음
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  if (new URLSearchParams(location.search).has('debug')) { const dbg = $('dbg'); dbg.hidden = false; dbg.textContent = `f ${Math.round(t * FPS)} · ${t.toFixed(2)}s`; }
+};
+
+await document.fonts.load('500 40px "Geist Mono"'); await document.fonts.load('700 40px "Pretendard Variable"'); await document.fonts.ready;
+await Promise.all(['pre', 'gnd', 'land', 'stop', 'arch'].map((id) => $(id).decode().catch(() => {})));
+await window.renderAt(0);
+window.__ready = true;
+if (!new URLSearchParams(location.search).has('t')) {
+  const t0 = performance.now();
+  const loop = async () => { await window.renderAt(((performance.now() - t0) / 1000) % DUR); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

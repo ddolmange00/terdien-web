@@ -1,0 +1,80 @@
+---
+// 주요 기능 한 칸(GLB-FEAT-001 / CAS-FEAT-001): 실제 화면은 잘라 내지 않고 원래 비율 그대로, 본문 폭 전체에(누르지 않아도 읽히게 — 대표님 2026-10-14).
+// 글은 화면 아래 두 단(제목 · 설명). 휴대폰 화면은 폰 틀만 크게(한 장 또는 여러 장 나란히), 글은 옆에.
+// 정직 표기(실제 화면 · …)는 사진 위에 얹지 않고 글 첫 줄에 — 화면 내용을 가리지 않게.
+import fs from 'node:fs';
+import path from 'node:path';
+import sharp from 'sharp';
+import type { Feature } from '../lib/projects';
+import { pad2 } from '../lib/projects';
+interface Props { f: Feature; j: number }
+const { f, j } = Astro.props;
+const pub = (u: string) => path.join(process.cwd(), 'public', u);
+const avifOf = (u: string) => { const v = u.replace(/\.(jpe?g|png)$/i, '.avif'); return v !== u && fs.existsSync(pub(v)) ? v : null; };
+const sizeOf = async (u: string) => { const m = await sharp(pub(u)).metadata(); return { w: m.width ?? 16, h: m.height ?? 10 }; };
+const phones = f.phone ? (Array.isArray(f.phone) ? f.phone : [f.phone]) : [];
+const shots = f.pair ? await Promise.all(f.pair.map(async (q) => ({ ...q, ...(await sizeOf(q.img)) }))) : [];
+const one = f.img ? await sizeOf(f.img) : null;
+const kind = phones.length ? 'phone' : f.pair ? 'pair' : f.video ? 'video' : 'shot';
+// 휴대폰에서 데스크톱 앱 화면은 칸 폭에 맞추면 글자가 안 읽힌다 — 두 배 이상 크게 두고 옆으로 밀어 보게(게임·풍경 사진은 그대로)
+const pan = kind === 'shot' && !!one && one.w / one.h > 1.2 && /앱 화면|실제 화면/.test(f.label);
+---
+<section class:list={['feature', `k-${kind}`, { flip: kind === 'phone' && j % 2 }]}>
+  <div class="feat-media" data-reveal="media">
+    {kind === 'pair' && (
+      <div class="feat-pair">
+        {shots.map((q) => (
+          <figure data-zoom={q.img} data-zoom-cap={`${f.t} — ${q.tag} · ${f.label}`}>
+            <div class="shot" style={`aspect-ratio:${q.w} / ${q.h}`}>
+              <picture>
+                {avifOf(q.img) && <source type="image/avif" srcset={avifOf(q.img)} />}
+                <img src={q.img} alt={`${f.t} — ${q.tag}`} width={q.w} height={q.h} loading="lazy" decoding="async" />
+              </picture>
+            </div>
+            <figcaption class:list={['tag', { mono: /^[\d.]+$/.test(q.tag) }]}>{q.tag}</figcaption>
+          </figure>
+        ))}
+      </div>
+    )}
+    {kind === 'phone' && (
+      <div class:list={['feat-phones', { many: phones.length > 1 }]}>
+        {phones.map((u) => (
+          /\.mp4$/i.test(u) ? (
+            <div class="phone-shot">
+              <video muted loop playsinline preload="none" data-auto poster={u.replace(/\.mp4$/i, '.jpg')} aria-label={f.t}><source src={u} type="video/mp4" /></video>
+            </div>
+          ) : (
+            <div class="phone-shot" data-zoom={u} data-zoom-cap={`${f.t} · ${f.label}`}>
+              <picture>
+                {avifOf(u) && <source type="image/avif" srcset={avifOf(u)} />}
+                <img src={u} alt={f.t} loading="lazy" decoding="async" />
+              </picture>
+            </div>
+          )
+        ))}
+      </div>
+    )}
+    {kind === 'video' && (
+      <div class="shot" style={`aspect-ratio:${f.ratio ?? '16 / 9'}`}>
+        <video muted loop playsinline preload="none" data-auto poster={f.poster} aria-label={f.t}><source src={f.video} type="video/mp4" /></video>
+      </div>
+    )}
+    {kind === 'shot' && one && (
+      <div class:list={['shot', { pan }]} style={`aspect-ratio:${one.w} / ${one.h};--ar:${(one.w / one.h).toFixed(3)}`} data-zoom={f.img} data-zoom-cap={`${f.t} · ${f.label}`}>
+        <picture>
+          {avifOf(f.img!) && <source type="image/avif" srcset={avifOf(f.img!)} />}
+          <img src={f.img} alt={f.t} width={one.w} height={one.h} loading="lazy" decoding="async" />
+        </picture>
+      </div>
+    )}
+    {pan && <p class="pan-hint" aria-hidden="true">옆으로 밀어 전체 보기 · 누르면 크게</p>}
+    {f.scale && (
+      <p class="feat-scale"><span class="mono">−0.15</span><i aria-hidden="true"></i><span class="mono">0.35</span><span>파랑 맑음 → 빨강 심각 · 고정 눈금</span></p>
+    )}
+  </div>
+  <div class="feat-tx">
+    <p class="feat-meta"><span class="mono">{pad2(j + 1)}</span><span class:list={['lbl', { real: /실제/.test(f.label) }]}>{f.label}</span></p>
+    <h3>{f.t}</h3>
+    <p class="feat-d">{f.d}</p>
+  </div>
+</section>

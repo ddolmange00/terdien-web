@@ -1,20 +1,88 @@
 ---
+# 사실 출처: 실사용·기기·오프라인 = v3 콘텐츠 그대로(대표님 확인). 주요 기능 화면 = orca/time_count 시험 캡처(가짜 경로 SIM00→SIM02).
+# D-12(모의 경로 지역 확인 전): 지명·좌표가 보이는 실제 앱 지도·줄은 공개본에서 뺀다 — 기록 화면은 위치 줄을 같은 배경색으로 걷어 냈다.
+# 대표 장면(film.live = flight3d, 2026-10-13): 실제 지형(강원 산간, 실제 근무지·기지와 무관) 위 가상 기지·경로·지명, 직접 만든 H225,
+# 휴대폰 = 실제 앱 화면을 같은 배치·색·글꼴로 다시 그린 것(가짜 비행 기록). 자산 출처 = public/films/flight3d/LICENSES.md
 slug: flight-log
-title: 헬기 비행시간 기록 앱
-oneLiner: 현직 헬기 조종사가 매일 쓰는 비행 기록 앱
+title: "헬기 비행시간 기록 앱"
+oneLiner: "현직 헬기 조종사가 매일 쓰는 비행 기록 앱"
 category: app
-status: 운영 중
-badges: []
+status: "운영 중"
 featured: true
 order: 3
 year: 2026
-accent: "#7fb4e6"
-poster: /posters/flight-log.jpg
-scene: flight
-facts: [현직 헬기 조종사 실사용, 안드로이드 + 갤럭시워치, 완전 오프라인]
-role: 기획 · 개발
-stack: [Android, Wear OS]
+role: "기획 · 개발"
+stack: [Kotlin, Jetpack Compose, Wear OS]
+facts:
+  - ["사용", "현직 헬기 조종사 실사용"]
+  - ["기기", "안드로이드 + 갤럭시워치"]
+  - ["환경", "완전 오프라인"]
+media: { t: video, src: /media/flight-film.mp4, poster: /media/flight-film.jpg, tall: { src: /media/flight-film.mp4, poster: /media/flight-film-tall.jpg } }
+real: false
+label: "연출 · 실제 지형 · 가상 비행 기록"
+short: "연출 · 3D 장면"
+film:
+  live: flight3d
+  fallback: still
+  video: /media/flight-film.mp4
+  poster: /media/flight-film.jpg
+  chip: "연출 · 실제 지형 · 가상 비행 기록"
+  cap: "실제 지형 위에 가상 기지와 경로를 3D로 만들어 페이지에서 실시간으로 재생합니다 · 약 67초 반복 · 휴대폰 화면은 실제 앱을 같은 배치로 재현한 것이며, 실제 화면은 아래 주요 기능에서"
+  beats:
+    - ["00:00", "해 지기 26분 전 기지 헬기장 — 소방 헬기(H225) 옆 휴대폰은 '대기 중'"]
+    - ["00:04", "'시동' — 로터가 돌기 시작하고 전체 비행시간이 흐른다"]
+    - ["00:09", "'이륙' — 떠올라 제자리 비행 뒤 앞으로, 상태가 '비행 중'으로"]
+    - ["00:19", "카메라가 기지 뒤로 높이 물러나고, 겹겹 능선 위로 GPS 궤적이 그려진다"]
+    - ["00:27", "큰봉을 돌아 능선을 넘으며 지난 체크포인트마다 핀이 선다"]
+    - ["00:33", "능선 헬기장에 내려앉은 사이 해가 지고, 그때부터 야간 시간으로 나뉜다"]
+    - ["00:42", "저녁놀 속 주변 헬기장·산 정상까지 방향과 거리, 기지로 직행"]
+    - ["00:49", "투광등 아래 기지 패드에 착륙"]
+    - ["00:59", "'시동종료' — 이번 비행이 주간·야간·계기로 나뉘어 저장된다"]
+lead: "헬기 조종사가 비행마다 손으로 나눠 적던 시간을 버튼 네 번으로 끝내는 안드로이드 앱입니다. 시동·이륙·착륙·시동 종료만 누르면 실 비행시간이 주간·야간·계기 시간으로 자동으로 나뉘어 쌓이고, 갤럭시워치에서도 같은 방식으로 기록합니다. 인터넷이 없어도 기록이 남습니다."
+over:
+  - ["문제", "조종사는 비행마다 시간을 주간·야간·계기로 나눠 적어야 합니다. 손으로 하면 매일 반복되는 일이고, 야간이 언제부터인지 따지는 것도 번거롭습니다."]
+  - ["접근", "버튼을 누른 시각만 저장하고 나머지는 모두 계산합니다. 해의 고도는 NOAA 계산식을 앱에 직접 구현해 이륙 지점마다 판정하고, 나눈 시간의 합이 항상 전체 시간과 같도록 했습니다."]
+  - ["지금", "현직 헬기 조종사가 매일 쓰고 있습니다."]
+nums:
+  - ["4", "버튼", "시동 · 이륙 · 착륙 · 시동 종료"]
+  - ["−0.833°", "야간 기준 해 고도", "해가 이보다 낮으면 야간 · 경계는 초 단위"]
+  - ["237", "자동 테스트", "해 위치 계산은 미국 해군천문대 표와 1분 이내로 일치"]
+  - ["800 ms", "워치는 길게 눌러 기록", "손바닥·두 손가락 터치는 무시"]
+caps:
+  - { t: "단계에 맞는 버튼만", d: "지금 단계에서 누를 수 있는 버튼만 활성화되고, 시동 종료는 착륙한 뒤에만 됩니다. 휴대폰과 워치가 같은 규칙을 씁니다." }
+  - { t: "자동으로 나뉘는 시간", d: "전체 시간(시동→시동 종료)과 실 비행시간(이륙→착륙의 합)을 따로 계산하고, 임무가 바뀌면 새 비행으로 셉니다. 나눈 시간의 합은 항상 전체와 같습니다." }
+  - { t: "주간·야간 판정", d: "이륙 지점의 해 고도로 야간 여부를 판정합니다. NOAA 계산식을 앱 안에 구현해 인터넷 없이 계산합니다." }
+  - { t: "계기 비행 시간", d: "계기 비행 시작·종료 구간을 기록해 주간·야간에 맞게 나눠 쌓습니다." }
+  - { t: "자격 유지 알림", d: "항공안전법 시행규칙 제124조의 계기 비행 요건과 야간 착륙 횟수를 세어, 만료 전에 알려 줍니다. 휴대폰을 껐다 켜도 알림이 다시 설정됩니다." }
+  - { t: "워치에서도 안전하게", d: "손가락이 닿은 순간의 시각을 기록하고, 연결이 끊긴 동안 누른 기록도 원래 시각 그대로 나중에 휴대폰으로 넘깁니다. 비행 중 휴대폰 시계를 바꿔도 기록은 달라지지 않습니다." }
+arch:
+  flow: "워치·휴대폰 → 공용 규칙 → 휴대폰 DB(유일한 원본)"
+  layers:
+    - k: "기기"
+      items:
+        - ["휴대폰 앱", "Kotlin · Jetpack Compose"]
+        - ["갤럭시워치 앱", "Wear OS · 길게 눌러 기록"]
+    - k: "계산"
+      items:
+        - ["공용 규칙 모듈", "단계 규칙 · 휴대폰과 워치가 함께 사용"]
+        - ["시간 분류", "실 비행 · 해 고도(NOAA) · 계기 · 자격 유지"]
+    - k: "저장"
+      items:
+        - ["Room DB", "누를 때마다 즉시 저장 · 시간은 저장된 시각으로 다시 계산"]
+        - ["오프라인 데이터", "한국 벡터 지도(MapLibre) · 지명 · 공역 · 자기장 모델"]
+spec:
+  - ["사용", "현직 헬기 조종사 · 개인용(공식 비행 기록부를 대체하지 않음)"]
+  - ["역할", "기획 · 개발"]
+  - ["기간", "2026년 9~10월 · 휴대폰 v0.13 · 워치 v0.3"]
+  - ["기술", "Kotlin 2.0 · Jetpack Compose · Room · MapLibre · Wear OS"]
+  - ["화면 자료", "주요 기능의 화면은 시험용 가짜 비행"]
+feat:
+  - { phone: /media/flight-splash.mp4, t: "시작 화면 — H225 선화 애니메이션", d: "앱을 열면 H225 선화가 떠올랐다가 날아가며 기록 화면으로 넘어갑니다.", label: "실제 앱 · 시작 화면" }
+  - { phone: [/media/flight-preflight.jpg, /media/flight-rec.jpg], t: "누르기만 하면 나뉘는 시간", d: "대기 중인 화면(왼쪽)에서 시동·이륙·착륙·시동 종료만 누르면 실 비행시간이 주간·야간·계기로 나뉘어 쌓이고, 비행 거리와 접근 횟수도 함께 남습니다.", label: "실제 앱 · 가짜 비행 기록" }
+  - { phone: /media/flight-archive.jpg, t: "아카이브 — 비행마다 남는 요약", d: "저장한 비행마다 전체 비행시간, 주간·야간 비율, 실 비행·계기·거리·접근 횟수, 시동부터 시동 종료까지의 타임라인이 남습니다.", label: "실제 앱 · 가짜 비행 기록" }
 credits:
-  - "지형 고도: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30."
-  - "헬기 모델·지형 질감·지명은 직접 제작한 시연용입니다."
+  - "주요 기능 화면 속 기록은 시험용 가짜 경로(SIM00 → SIM02)입니다. 대표 장면의 기지·경로·지명·비행 기록은 가상입니다."
+  - "대표 장면 지형: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30."
+  - "지형 색: Contains modified Copernicus Sentinel data 2025. 땅 덮개: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (CC BY 4.0)."
+  - "H225 창 배치: 'EC 225 Line Drawing' by Jetijones (CC BY 3.0)을 직접 만든 3D 모형에 투영. 숫자 글꼴 B612(SIL OFL 1.1)."
 ---

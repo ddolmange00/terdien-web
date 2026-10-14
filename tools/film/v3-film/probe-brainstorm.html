@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="file:///C:/Users/ddolm/orca/terdien-web/public/fonts/pretendard/pretendard.css">
+<style>:root{--bg:#0b0b0c;--fg:#ededee;--muted:#a3a3a8;--line:#232326;--accent:#e2b45c}html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#0b0b0c}#wrap{position:relative;width:1920px;height:1080px}canvas#c{position:absolute;inset:0;width:1920px;height:1080px;display:block}</style>
+</head><body><div id="wrap"><canvas id="c"></canvas></div>
+<script type="module">
+window.__capDPR = 1; window.__ready = false;
+let sc = null;
+const boot = (async () => { await import('./scenes.js'); sc = window.__v3['brainstorm'](document.getElementById('c')); await sc.ready; sc.resize(); })();
+window.renderAt = async (t) => { await boot; sc.render(t, t * 0.7, { x: 0, y: 0, on: false }); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); };
+await window.renderAt(0);
+window.__ready = true;
+</script></body></html>

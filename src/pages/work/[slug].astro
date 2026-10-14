@@ -1,143 +1,295 @@
 ---
-// 프로젝트 전용 페이지 — P-1 장면 · P-2 결과 · P-4 만든 방법 · P-5 다음 프로젝트 (plan/screens.md §5-3)
+// 사례 페이지 — plan/screens.md v4.1 §5-3: C-1 머리 → C-2 대표 영상 → C-3 개요 → C-4 주요 기능(실제 화면) → C-5 만든 방법 → C-6 다음 작업
 import Base from '../../layouts/Base.astro';
-import Poster from '../../components/Poster.astro';
-import SceneStage from '../../components/SceneStage.astro';
-import { allProjects, neighbors, CATEGORIES, type Project } from '../../lib/projects';
-import { SCENE_META } from '../../scenes/index';
+import Media from '../../components/Media.astro';
+import Chip from '../../components/Chip.astro';
+import Feature from '../../components/Feature.astro';
+import { allProjects, position, still, pad2, CAT_LABEL, type Project } from '../../lib/projects';
 
 export function getStaticPaths() {
   return allProjects().map(p => ({ params: { slug: p.slug }, props: { p } }));
 }
 interface Props { p: Project }
 const { p } = Astro.props;
-const nb = neighbors(p.slug);
-const catLabel = Object.fromEntries(CATEGORIES.map(c => [c.id, c.label]));
-const meta = p.scene ? SCENE_META[p.scene] : undefined;
+const pos = position(p.slug);
+const nx = pos.next;
+const film = p.film;
+const over = p.over ?? [['한 줄', p.oneLiner], ['역할', p.role], ['상태', `${p.status} · ${p.year}`]];
+const filmCap = film?.video
+  ? (film.cap ?? `${film.chip ?? p.label} · 소리 없음`)
+  : film?.plan
+    ? '대표 영상 구성 — 연출로 시작해 실제 화면으로 끝납니다'
+    : `${p.label} · 소리 없음`;
+const desc = `${p.title}${p.sub ? ` — ${p.sub}` : ''}: ${p.oneLiner}`;
+const ldProject = { '@context': 'https://schema.org', '@type': 'CreativeWork', name: p.title, description: p.oneLiner, creator: { '@type': 'Organization', name: 'TERDIEN' }, dateCreated: String(p.year), image: new URL(`/og/${p.slug}.jpg`, Astro.site).href };
 ---
-<Base title={p.title} description={`${p.title} — ${p.oneLiner}`} image={p.scene || p.link ? `/og/${p.slug}.jpg` : undefined}>
-  <main style={`--pc:${p.accent}`}>
-    <header class="intro wrap">
-      <p class="cat">{p.status} · {p.year}</p>
-      <h1 style={`view-transition-name: t-${p.slug}`}>{p.title}</h1>
-      <p class="one">{p.oneLiner}</p>
-    </header>
+<Base title={p.title} description={desc} image={`/og/${p.slug}.jpg`} preload={film?.video ? film.poster : film?.plan ? film.style : undefined}>
+  <script type="application/ld+json" set:html={JSON.stringify(ldProject)} />
+  <main class="case">
+    <div class="wrap">
+      <nav class="case-nav" aria-label="사례 이동">
+        <a class="back" href="/#work"><svg aria-hidden="true"><use href="#arl" /></svg>작업으로</a>
+        <span class="pos mono">{pad2(pos.index)} / {pad2(pos.total)}</span>
+      </nav>
 
-    {meta
-      ? <SceneStage name={p.scene!} chapters={meta.chapters} notes={meta.notes} summary={meta.summary} beats={meta.durations.length} title={p.title}><Poster p={p} big /></SceneStage>
-      : p.link
-        ? <section class="wrap site" aria-label="사이트">
-            <a class="site-poster" href={p.link.href} target="_blank" rel="noopener"><Poster p={p} big /><span class="site-go">{p.link.label} 바로 가기 ↗</span></a>
-            {p.games?.length ? <ul class="games">{p.games.map(g => (
-              <li class:list={{ soon: !g.href }}>
-                {g.sub && <p class="g-sub">{g.sub}</p>}
-                <h2>{g.name}</h2>
-                <p class="g-desc">{g.desc}</p>
-                {g.href && <a class="g-play" href={g.href} target="_blank" rel="noopener">플레이 ↗</a>}
-              </li>))}</ul> : null}
-          </section>
-        : <div class="wrap nos"><Poster p={p} big /><p class="soon">시연 장면을 준비하고 있습니다.</p></div>}
+      <!-- C-1 머리 -->
+      <header class="case-head">
+        <p class="case-meta">{[CAT_LABEL[p.category], String(p.year), p.status, p.role].map(s => <span>{s}</span>)}</p>
+        <h1 class="case-title"><span class="mask"><span>{p.title}</span></span></h1>
+        <p class="case-one">{p.sub ? `${p.sub} — ${p.oneLiner}` : p.oneLiner}</p>
+        <ul class="case-facts">{p.facts.map(f => <li><span>{f[0]}</span>{f[1]}</li>)}</ul>
+      </header>
+      <script is:inline>
+        // 사례 첫 화면 등장: 이름이 가림막 아래에서 올라오고(1.0초), 한 줄·사실이 차례로(간격 80ms). 그리기 전에 실행 — 모션 줄이기면 그냥 보인다
+        (function () {
+          if (matchMedia('(prefers-reduced-motion: reduce)').matches || !document.body.animate) return;
+          var ez = 'cubic-bezier(.16,1,.3,1)';
+          document.querySelector('.case-title .mask > span').animate([{ transform: 'translateY(105%)' }, { transform: 'none' }], { duration: 1000, easing: ez, fill: 'backwards' });
+          document.querySelectorAll('.case-meta, .case-one, .case-facts li').forEach(function (el, j) {
+            el.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 900, delay: 160 + j * 80, easing: ez, fill: 'backwards' });
+          });
+        })();
+      </script>
 
-    <section class="facts wrap" aria-label="결과">
-      <ul>{p.facts.map(f => <li>{f}</li>)}</ul>
-    </section>
-
-    <section class="how wrap" aria-label="만든 방법">
-      <p><span>역할</span>{p.role}</p>
-      <ul class="stack">{p.stack.map(s => <li>{s}</li>)}</ul>
-    </section>
-
-    {p.credits?.length ? <section class="credits wrap" aria-label="자산 출처">{p.credits.map(c => <p>{c}</p>)}</section> : null}
-
-    <!-- P-5 다른 작업: 홈 작업 목록 순서의 앞·뒤 작업 -->
-    <nav class="more" aria-label="다른 작업">
-      <div class="wrap">
-        <div class="more-head">
-          <p class="more-label">다른 작업 <span class="tnum">{String(nb.index).padStart(2, '0')} / {String(nb.total).padStart(2, '0')}</span></p>
-          <a class="more-all" href="/#work">전체 작업 보기 →</a>
+      <!-- C-2 대표 영상 -->
+      {film?.video ? (
+        <div class="board-host">
+          {film.live ? (
+            <div class="frame film-v film-live" style="aspect-ratio:16 / 9" data-film data-live={film.live}>
+              <Media m={{ t: 'video', src: film.video, poster: film.poster! }} still alt={`${p.title} 대표 장면`} eager high />
+              <template data-fallback>{film.fallback === 'still' ? <Media m={{ t: 'img', src: film.poster! }} alt={`${p.title} 대표 장면`} /> : <Media m={{ t: 'video', src: film.video, poster: film.poster! }} alt={`${p.title} 대표 영상`} />}</template>
+              <Chip label={film.chip ?? p.label} short={p.short} real={false} />
+            </div>
+          ) : (
+            <div class="frame film-v" style="aspect-ratio:16 / 9" data-film>
+              <Media m={{ t: 'video', src: film.video, poster: film.poster! }} alt={`${p.title} 대표 영상`} eager high />
+              <Chip label={film.chip ?? p.label} short={p.short} real={false} />
+            </div>
+          )}
+          <!-- 재생 헤드(명세 §4-4-3): 가는 선 위 큐 눈금, 금색 I가 필름 시각을 따라 지나간다. 장 이름·선을 누르면 그 시각으로 -->
+          <div class="film-bar" data-bar>
+            <span class="trk" data-trk><i class="done" aria-hidden="true"></i><span class="hw" aria-hidden="true"><b class="head"></b></span></span>
+          </div>
+          <p class="film-cap"><span>{filmCap}</span><span class="mono" data-tc>00:00</span></p>
+          <!-- 장 목록: 화면에는 내놓지 않고(대표님 2026-10-14 "이런 문구는 빼는 거지") 재생 헤드 눈금·이동에만 쓴다 -->
+          <ol class="beats" hidden>{film.beats.map(b => <li data-cue={b[0]}><button type="button" class="cue" tabindex="-1"><span class="mono">{b[0]}</span>{b[1]}</button></li>)}</ol>
         </div>
-        <div class="more-grid">
-          {[['prev', '← 이전', nb.prev], ['next', '다음 →', nb.next]].map(([k, dir, q]) => {
-            const pj = q as Project;
-            return (
-              <a class:list={['mcard', k]} href={`/work/${pj.slug}`} style={`--pc:${pj.accent}`}>
-                <div class="mthumb"><Poster p={pj} /></div>
-                <div class="mtext">
-                  <p class="mdir">{dir as string}</p>
-                  <h2 style={`view-transition-name: t-${pj.slug}`}>{pj.title}</h2>
-                  <p class="mcat">{catLabel[pj.category]} · {pj.status}</p>
-                </div>
-              </a>
-            );
-          })}
+      ) : film?.plan ? (
+        <div class="board-host">
+          <div class="board">
+            <figure>
+              <div class="frame" data-film><Media m={{ t: 'img', src: film.style! }} alt={film.styleCap!} eager high /><Chip label="연출 · 스타일 프레임" /></div>
+              <figcaption>{film.styleCap}</figcaption>
+            </figure>
+            <span class="board-arrow" aria-hidden="true"><svg><use href="#arr" /></svg></span>
+            <figure>
+              <div class="frame"><Media m={{ t: 'img', src: film.real! }} alt={film.realCap!} /><Chip label="실제 화면" real /></div>
+              <figcaption>{film.realCap}</figcaption>
+            </figure>
+          </div>
+          <p class="film-cap"><span>{filmCap}</span><span class="mono">{film.beats.at(-1)?.[0]}</span></p>
+          <ol class="beats" hidden>{film.beats.map(b => <li><span class="mono">{b[0]}</span>{b[1]}</li>)}</ol>
         </div>
-      </div>
-    </nav>
+      ) : (
+        <>
+          <div class="frame film" data-film>
+            <Media m={p.media} alt={`${p.title} ${p.real ? '실제 화면' : '연출 화면'}`} eager high />
+            <Chip label={p.label} real={p.real} />
+          </div>
+          <p class="film-cap"><span>{filmCap}</span></p>
+        </>
+      )}
+
+      <!-- C-3 개요: 첫 문단 + 사실 표 → 문제·접근·지금 → 숫자 -->
+      {p.lead ? (
+        <section class="cs-lead" aria-label="개요">
+          <p class="cs-p" data-reveal="title">{p.lead}</p>
+          <dl class="cs-spec">{(p.spec ?? [['역할', p.role], ['기술', p.stack.join(' · ')], ['기간', `${p.year} · ${p.status}`]]).map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        </section>
+      ) : null}
+      <div class:list={['overview', { 'cs-story': !!p.lead }]}>{over.map(([h, t], j) => <div><h3>{p.lead ? <span class="mono">{pad2(j + 1)}</span> : null}{h}</h3><p>{t}</p></div>)}</div>
+      {p.nums?.length ? (
+        <section class="cs-nums" aria-label="숫자로 보는 작업">
+          {p.nums.map(([v, d, src]) => <div><b class="mono">{v}</b><p>{d}</p>{src && <small>{src}</small>}</div>)}
+        </section>
+      ) : null}
+
+      <!-- C-3b 핵심 기능(글) -->
+      {p.caps?.length ? (
+        <section class="cs-caps" aria-labelledby="caps-t">
+          <div class="sec-h"><h2 id="caps-t">핵심 기능</h2><p>{p.caps.length}가지</p></div>
+          <ol>{p.caps.map((c, j) => <li><span class="mono">{pad2(j + 1)}</span><h3>{c.t}</h3><p>{c.d}</p></li>)}</ol>
+        </section>
+      ) : null}
+
+      <!-- C-4 주요 기능 -->
+      {p.feat?.length ? (
+        <>
+          <div class="sec-h feat-h"><h2>주요 기능</h2><p>실제 화면</p></div>
+          {p.feat.map((f, j) => <Feature f={f} j={j} />)}
+        </>
+      ) : null}
+
+      {p.link && (
+        <a class="site-go" href={p.link.href} target="_blank" rel="noopener">
+          <span class="k">바로 가기</span>
+          <span class="nm">{p.link.label}</span>
+          <svg aria-hidden="true"><use href="#ext" /></svg>
+        </a>
+      )}
+
+      <!-- C-5 구조: 화면 → 엔진 → 데이터 층과 흐름 -->
+      {p.arch ? (
+        <section class="cs-arch" aria-labelledby="arch-t">
+          <div class="sec-h"><h2 id="arch-t">구조</h2><p>{p.arch.flow ?? '위에서 아래로 흐름'}</p></div>
+          <ol class="layers">
+            {p.arch.layers.map((l, j) => (
+              <li>
+                <span class="lk mono">{l.k}</span>
+                <div class="items">{l.items.map(([n, d]) => <div class="it"><b>{n}</b>{d && <span>{d}</span>}</div>)}</div>
+                {j < p.arch!.layers.length - 1 && <i class="down" aria-hidden="true"></i>}
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+
+      <!-- C-5b 만든 방법 -->
+      {p.lead ? null : (
+        <div class="build">
+          <div><h3>역할</h3><p>{p.role}</p></div>
+          <div><h3>기술</h3><p>{p.stack.join(' · ')}</p></div>
+          <div><h3>기간</h3><p>{p.year} · {p.status}</p></div>
+        </div>
+      )}
+      {p.credits?.length ? <div class="credits">{p.credits.map(c => <p>{c}</p>)}</div> : null}
+
+      <!-- C-6 다음 작업 -->
+      <a class="next" href={`/work/${nx.slug}`}>
+        <div class="next-tx"><p class="k">다음 작업</p><h2 data-reveal="title">{nx.title}</h2><p class="one">{nx.oneLiner}</p></div>
+        <div class="frame next-still" data-reveal="media"><Media m={{ t: 'img', src: still(nx) }} alt={`${nx.title} 화면`} /></div>
+      </a>
+    </div>
   </main>
 </Base>
 
-<style>
-  .intro { padding-block: calc(130px + env(safe-area-inset-top, 0px)) 48px; }
-  .intro h1 { font-size: clamp(36px, 6vw, 84px); letter-spacing: -0.045em; margin: 10px 0 14px; }
-  .cat { font-size: 13px; color: var(--muted); }
-  .one { font-size: clamp(17px, 1.8vw, 22px); color: var(--muted); max-width: 32em; }
-  .nos { padding-bottom: 40px; }
-  .soon { margin-top: 14px; color: var(--muted); font-size: 14px; }
-  /* 바깥 사이트 프로젝트(p.link) */
-  .site { display: grid; gap: clamp(28px, 4vw, 48px); padding-bottom: 8px; }
-  .site-poster { display: block; position: relative; }
-  .site-go { position: absolute; left: 18px; bottom: 18px; padding: 10px 16px; border-radius: 999px; background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid color-mix(in srgb, var(--pc) 50%, transparent); font-size: 14px; font-weight: 600; transition: background 0.4s; }
-  .site-poster:hover .site-go { background: color-mix(in srgb, var(--pc) 24%, var(--bg)); }
-  @media (max-width: 819px) { .site-go { position: static; display: inline-block; margin-top: 14px; } }
-  .games { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
-  .games li { border: 1px solid var(--line); border-radius: 12px; padding: 22px 22px 24px; display: grid; gap: 8px; align-content: start; }
-  .games li.soon { background: color-mix(in srgb, var(--fg) 3%, transparent); color: var(--muted); }
-  .g-sub { margin: 0; font-size: 11px; letter-spacing: 0.24em; color: var(--muted); }
-  .games h2 { margin: 0; font-size: clamp(22px, 2.4vw, 30px); letter-spacing: -0.03em; }
-  .g-desc { margin: 0; font-size: 15px; line-height: 1.65; color: var(--muted); word-break: keep-all; }
-  .g-play { justify-self: start; margin-top: 8px; padding: 9px 16px; border-radius: 8px; background: var(--pc); color: #fff; font-size: 14px; font-weight: 700; }
-  .g-play:hover { filter: brightness(1.1); }
-  .facts { padding-block: clamp(64px, 9vw, 120px) 24px; }
-  .facts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border-top: 1px solid var(--line); }
-  .facts li { padding: 18px 0; border-bottom: 1px solid var(--line); font-size: clamp(18px, 2vw, 24px); font-weight: 600; letter-spacing: -0.03em; }
-  .how { padding-block: 32px clamp(64px, 8vw, 104px); display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; color: var(--muted); }
-  .how span { color: var(--fg); margin-right: 12px; font-weight: 600; }
-  .stack { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-  .stack li { font-size: 13px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; }
-  .credits { padding-bottom: clamp(48px, 6vw, 80px); display: grid; gap: 8px; max-width: 60em; }
-  .credits p { font-size: 12px; line-height: 1.6; color: var(--muted); }
-  /* 다른 작업: 배경을 한 단계 올려 본문과 구분, 카드 두 장(썸네일 + 방향·제목·분류) */
-  .more { background: var(--bg-2); border-top: 1px solid var(--line); padding-block: clamp(40px, 6vw, 72px); }
-  .more-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
-  .more-label { margin: 0; font-size: 13px; color: var(--muted); letter-spacing: 0.02em; }
-  .more-label span { margin-left: 8px; color: var(--fg); }
-  .more-all { font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 2px; }
-  .more-all:hover { color: var(--fg); border-color: var(--accent); }
-  .more-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  .mcard { display: grid; grid-template-columns: minmax(110px, 38%) 1fr; gap: 18px; align-items: center; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); transition: border-color 0.4s, background 0.4s; }
-  .mcard:hover { border-color: color-mix(in srgb, var(--pc) 60%, var(--line)); background: color-mix(in srgb, var(--pc) 5%, var(--bg)); }
-  .mcard.next { grid-template-columns: 1fr minmax(110px, 38%); }
-  .mcard.next .mthumb { order: 2; }
-  .mcard.next .mtext { text-align: right; }
-  .mthumb :global(.poster) { border-radius: 8px; }
-  .mdir { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
-  .mtext h2 { margin: 0; font-size: clamp(17px, 1.6vw, 21px); letter-spacing: -0.03em; line-height: 1.3; word-break: keep-all; }
-  .mcat { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
-  @media (max-width: 680px) {
-    .more-grid { grid-template-columns: 1fr; gap: 10px; }
-    .mcard, .mcard.next { grid-template-columns: 112px 1fr; gap: 14px; padding: 10px; }
-    .mcard.next .mthumb { order: 0; }
-    .mcard.next .mtext { text-align: left; }
-  }
-</style>
-
 <script>
-  import { mountScene } from '../../lib/stage';
-  import { SCENE_META, SCENE_LOADERS } from '../../scenes/index';
-  const section = document.querySelector<HTMLElement>('[data-scene]');
-  const name = section?.dataset.scene ?? '';
-  const meta = SCENE_META[name], load = SCENE_LOADERS[name];
-  // 장면 모듈이 없거나 불러오지 못하면 포스터로 대체한다(AC-3) — 나머지 블록은 그대로
-  const fallback = (why: unknown) => { console.warn(`[scene] ${name} 대체 표시:`, why); section?.classList.add('fallback'); };
-  if (section && meta) mountScene(section, meta, load, fallback);
+  // 실시간 대표 장면(film.live): 화면에 보이면 그리고, 벗어나거나 탭이 숨거나 '영상 멈춤'이면 멈춘다.
+  // WebGL2 가 없거나 컨텍스트를 잃으면 같은 내용의 영상으로 바꾼다. 동작 줄이기 설정이면 누를 때만 재생.
+  import { reduced, held, watch } from '../../scripts/site';
+  const liveBox = document.querySelector<HTMLElement>('[data-live]');
+  if (liveBox) {
+    const box = liveBox;
+    let failed = false;   // 한 번 못 그리면 다시 시도하지 않는다(재시도마다 WebGL 컨텍스트·자산 요청이 쌓임)
+    const fallback = () => {
+      failed = true;
+      box.querySelectorAll('.fl-gl, .fl-2d, .fl-ov, .v3-cv, .v3-veil, .uf-host').forEach((n) => n.remove()); box.classList.remove('fl-on');
+      const tp = box.querySelector<HTMLTemplateElement>('template[data-fallback]');
+      if (!tp) return;
+      box.querySelector(':scope > picture')?.remove();
+      box.prepend(tp.content.cloneNode(true)); tp.remove();
+      delete box.dataset.live;
+      watch(box);
+    };
+    const canGL = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
+    type P = { play(): void; pause(): void; stats(): unknown; seek(t: number): void; duration: number };
+    type Mount = (root: HTMLElement, o: { lite: boolean; onTime: (t: number) => void; onLost: () => void }) => Promise<P>;
+    // 실시간 장면 목록(이름 = film.live) — 장면 코드는 화면에 들어올 때만 받는다
+    const LIVE: Record<string, () => Promise<Mount>> = {
+      trading3d: () => import('../../films/trading3d/player').then((m) => m.mountTrading3d as unknown as Mount),
+      algae3d: () => import('../../films/algae3d/player').then((m) => m.mountAlgae3d as unknown as Mount),
+      flight3d: () => import('../../films/flight3d/player').then((m) => m.mountFlight3d as unknown as Mount),
+      civ3d: () => import('../../films/civ3d/player').then((m) => m.mountCiv3d as unknown as Mount),
+      chiyuui: () => import('../../films/chiyuui/player').then((m) => m.mountChiyuUi as unknown as Mount),
+      brainstormui: () => import('../../films/brainstormui/player').then((m) => m.mountBrainstormUi as unknown as Mount),
+      opti3d: () => import('../../films/optiui/player').then((m) => m.mountOpti3d as unknown as Mount),
+    };
+    const name = box.dataset.live ?? '';
+    // 장면 코드는 한 번만 받는다(미리 받기 · 그리기가 같은 약속을 씀)
+    let loadP: Promise<Mount> | null = null;
+    const load = LIVE[name] ? () => (loadP ??= LIVE[name]()) : undefined;
+    const needGL = !/(2d|ui)$/.test(name);   // 2D 캔버스·HTML 제품 화면 장면은 WebGL 없이도 그린다
+    if ((needGL && !canGL) || !load) fallback();
+    else {
+      let player: P | null = null, loading = false, visible = false, user = false;
+      const lite = innerWidth < 820 || (navigator.hardwareConcurrency ?? 8) <= 4;
+      const want = () => visible && !document.hidden && !held() && (!reduced() || user);
+      const ensure = async () => {
+        if (player || loading || failed) return;
+        loading = true;
+        try {
+          const mount = await load();
+          player = await mount(box, { lite, onTime: (t: number) => box.dispatchEvent(new CustomEvent('filmtime', { detail: t })), onLost: fallback });
+          (window as unknown as { __live?: P }).__live = player;
+          box.dispatchEvent(new CustomEvent('filmready', { detail: player }));
+        } catch (e) { console.warn('실시간 장면을 못 그려 영상으로 바꿉니다', e); fallback(); }
+        loading = false; sync();
+      };
+      const sync = () => { if (!player) { if (want()) ensure(); return; } if (want()) player.play(); else player.pause(); };
+      new IntersectionObserver(es => { visible = es[0].intersectionRatio >= 0.35; sync(); }, { threshold: [0, 0.35, 0.6] }).observe(box);
+      // 첫 장면을 빨리: 대표 장면은 이 페이지의 주인공 — 페이지가 그려지고 한가해지면 장면 코드·자산을 받아 미리 지어 둔다(재생은 35% 보일 때부터).
+      // 실측(휴대폰 4G 근사·CPU×4, 2.5초 뒤 내려감): 제품 화면 영상 ≈ 0.07초, 비행 9.5초 → 미리 짓기
+      const idle = (f: () => void) => ('requestIdleCallback' in window ? (window as unknown as { requestIdleCallback: (cb: () => void, o: { timeout: number }) => void }).requestIdleCallback(f, { timeout: 2500 }) : setTimeout(f, 1200));
+      if (!reduced()) idle(() => { ensure(); });
+      document.addEventListener('visibilitychange', sync);
+      document.addEventListener('tdn-hold', sync);
+      if (reduced()) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'play-btn';
+        b.innerHTML = '<svg aria-hidden="true"><use href="#ply"/></svg>재생';
+        b.addEventListener('click', () => { user = true; b.remove(); box.classList.remove('blocked'); sync(); });
+        box.appendChild(b); box.classList.add('blocked');
+      }
+    }
+  }
+
+  // 대표 영상 시각: 필름 속 초를 오른쪽 아래에, 지금 큐 줄에 금색 표시(명세 §4-4 비트 = 큐),
+  // 아래 가는 선에는 큐 눈금과 금색 재생 헤드. 장 이름이나 선을 누르면 그 시각으로 옮긴다(실시간 장면·영상 둘 다).
+  const filmBox = document.querySelector<HTMLElement>('[data-film]');
+  const tc = document.querySelector<HTMLElement>('[data-tc]');
+  const bar = document.querySelector<HTMLElement>('[data-bar]');
+  const trk = document.querySelector<HTMLElement>('[data-trk]');
+  const cues = [...document.querySelectorAll<HTMLElement>('[data-cue]')].map(li => {
+    const [m, s] = (li.dataset.cue ?? '0:0').split(':').map(Number);
+    return { li, t: m * 60 + s };
+  });
+  if (tc && filmBox) {
+    const two = (n: number) => String(n).padStart(2, '0');
+    let dur = 0, lastS = -1, seekTo: ((t: number) => void) | null = null;
+    const setDur = (d: number) => {
+      if (!(d > 0) || !trk || Math.abs(d - dur) < 0.01) return;
+      dur = d;
+      trk.querySelectorAll('.tick').forEach(n => n.remove());
+      cues.forEach(c => { if (c.t <= 0) return; const k = document.createElement('i'); k.className = 'tick'; k.style.left = `${(c.t / d) * 100}%`; trk.appendChild(k); });
+      bar?.classList.add('ready');
+    };
+    const show = (t: number) => {
+      if (dur > 0) bar?.style.setProperty('--p', Math.min(1, Math.max(0, t / dur)).toFixed(4));
+      const s = Math.floor(t * 4); if (s === lastS) return; lastS = s;
+      tc.textContent = `${two(Math.floor(t / 60))}:${two(Math.floor(t % 60))}`;
+      let on = -1;
+      cues.forEach((c, j) => { if (t + 0.05 >= c.t) on = j; });
+      cues.forEach((c, j) => c.li.classList.toggle('on', j === on));
+    };
+    // 영상(실물·대체 영상): 재생 중에는 매 화면 시각을 읽어 헤드가 부드럽게 간다
+    const bindVideo = (v: HTMLVideoElement) => {
+      if (v.dataset.tc) return; v.dataset.tc = '1';
+      let raf = 0;
+      const tick = () => { show(v.currentTime); raf = requestAnimationFrame(tick); };
+      v.addEventListener('loadedmetadata', () => setDur(v.duration));
+      if (v.readyState >= 1) setDur(v.duration);
+      v.addEventListener('play', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); });
+      v.addEventListener('pause', () => cancelAnimationFrame(raf));
+      v.addEventListener('seeked', () => show(v.currentTime));
+      seekTo = (t) => { if (v.preload === 'none') v.preload = 'metadata'; v.currentTime = t; show(t); };
+    };
+    const v0 = filmBox.querySelector<HTMLVideoElement>('video');
+    if (v0) bindVideo(v0);
+    filmBox.addEventListener('filmtime', e => show((e as CustomEvent<number>).detail));
+    filmBox.addEventListener('filmready', e => { const p = (e as CustomEvent<{ duration: number; seek(t: number): void }>).detail; setDur(p.duration); seekTo = (t) => p.seek(t); });
+    // 실시간 장면이 영상으로 바뀌면 그 영상의 시각을 따른다
+    new MutationObserver(() => { const nv = filmBox.querySelector<HTMLVideoElement>('video'); if (nv) bindVideo(nv); }).observe(filmBox, { childList: true, subtree: true });
+    cues.forEach(c => c.li.querySelector('button')?.addEventListener('click', () => seekTo?.(c.t + 0.01)));
+    bar?.addEventListener('click', e => { if (!dur || !trk) return; const r = trk.getBoundingClientRect(); seekTo?.(Math.max(0, Math.min(dur - 0.05, ((e.clientX - r.left) / r.width) * dur))); });
+  }
 </script>

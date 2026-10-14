@@ -1,0 +1,38 @@
+<!doctype html>
+<!--
+비행 대표 장면 — 영상 렌더용 쪽. 사이트 실시간 재생기를 그대로 묶은 live.js 를 쓴다(대체 영상·포스터·공유 이미지 = 실시간과 같은 그림).
+렌더: node ~/.claude/skills/motion-video/scripts/render.mjs tools/film/flight3d/live.html 63 30 --size 1920x1080 …  (?bare = 3D 만)
+-->
+<html lang="ko"><head><meta charset="utf-8"><title>flight live render</title>
+<link rel="stylesheet" href="../../../public/fonts/pretendard/pretendard.css">
+<link rel="stylesheet" href="../../../public/fonts/geist-mono/geist-mono.css">
+<link rel="stylesheet" href="../../../public/fonts/b612/b612.css">
+<script>window.__flightBase = "../../../public/films/flight3d/";</script>
+<style>html,body{margin:0;background:#0c1016;overflow:hidden}#box{position:relative;width:100vw;height:100vh;overflow:hidden;--sans:"Pretendard Variable",sans-serif;--mono:"Geist Mono",monospace;font-family:var(--sans)}
+.film-live .fl-gl { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .45s var(--e-out, ease-out); }
+.film-live.fl-on .fl-gl { opacity: 1; }
+.film-live .fl-2d { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; display: block; pointer-events: none; opacity: 0; transition: opacity .45s var(--e-out, ease-out); }
+.film-live.fl-on .fl-2d { opacity: 1; }
+.film-live .fl-ov { position: absolute; left: 0; top: 0; z-index: 2; width: 1920px; height: 1080px; transform-origin: 0 0; pointer-events: none; font-family: var(--sans); color: #e6ebf1; opacity: 0; transition: opacity .45s var(--e-out, ease-out); }
+.film-live.fl-on .fl-ov { opacity: 1; }   /* 장면 준비(지형 계산 등) 동안은 포스터가 보이게 — 첫 장과 함께 나타난다 */
+.film-live .chip { z-index: 3; }
+.fl-cap { position: absolute; left: 96px; bottom: 40px; display: flex; align-items: baseline; gap: 18px; opacity: 0; isolation: isolate; text-shadow: 0 1px 2px rgba(4,6,9,.55), 0 2px 18px rgba(4,6,9,.6); }
+/* 밝은 하늘·노을 위에서도 읽히게: 글자 뒤 부드러운 어두운 받침(글과 함께 나타나고 사라진다) — 대표님 2026-10-14 "글자가 안 보인다" */
+.fl-cap::before { content: ''; position: absolute; z-index: -1; left: -260px; right: -320px; top: -64px; bottom: -120px; background: radial-gradient(closest-side, rgba(5,7,9,.6), rgba(5,7,9,.32) 58%, rgba(5,7,9,0)); pointer-events: none; }
+.fl-cap .no { font: 500 19px var(--mono); color: #b9c4d0; letter-spacing: .06em; }
+.fl-cap .t { font-size: 34px; font-weight: 650; letter-spacing: -.03em; line-height: 1.1; color: #f4f6f8; }
+.fl-cap .d { font-size: 22px; font-weight: 500; color: #dfe5ec; letter-spacing: -.01em; }
+.fl-bar { position: absolute; left: -22px; top: 2px; width: 3px; height: 36px; background: #e2b45c; transform-origin: top; }
+.fl-strip { position: absolute; left: 96px; top: 52px; display: flex; align-items: baseline; gap: 14px; font-size: 21px; font-weight: 700; letter-spacing: -.01em; opacity: 0; }
+.fl-strip span { position: relative; color: rgba(126,140,160,.5); }
+.fl-strip span.done { color: rgba(230,235,241,.6); }
+.fl-strip span.cur { color: #e2b45c; }
+.fl-strip span.cur::after { content: ''; position: absolute; left: 0; right: 0; bottom: -9px; height: 3px; background: #e2b45c; }
+.fl-strip b { font-weight: 500; color: rgba(126,140,160,.5); }
+.fl-veil { position: absolute; inset: 0; background: #0c1016; }
+.fl-credit { position: absolute; left: 96px; bottom: 14px; font-size: 13px; color: rgba(228,233,239,.68); text-shadow: 0 1px 3px rgba(0,0,0,.6); letter-spacing: -.005em; }
+.film-cap { display: flex; justify-content: space-between; gap: 16px; margin-top: 14px; font-size: 14px; color: var(--fg-3); }
+.overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(20px, 3vw, 48px); padding-block: clamp(72px, 9vw, 136px); }
+.overview h3 { font-size: 15px; font-weight: 500; color: var(--fg-3); }
+.overview p { margin-top: 10px; font-size: 18px; line-height: 1.6; }
+</style></head><body><div id="box" class="film-live"></div><script type="module" src="live.js"></script></body></html>

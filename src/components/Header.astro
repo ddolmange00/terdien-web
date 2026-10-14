@@ -1,40 +1,16 @@
 ---
-import Logo from './Logo.astro';
-// GLB-HDR-001 — 내리면 숨고 올리면 나타난다. 맨 위가 아니면 반투명 배경(본문과 겹침 방지).
+// GLB-HDR-001 머리줄 + GLB-HOLD-001 영상 멈춤. 첫 화면 위에서는 투명, 40px 내려가면 반투명 면 + 아래 가는 선, 내리면 숨고 올리면 나타남.
+const home = Astro.url.pathname === '/';
+const at = (hash: string) => (home ? hash : `/${hash}`);
 ---
-<header class="hdr" data-hdr style="view-transition-name: hdr">
-  <a class="mark" href="/" aria-label="TERDIEN 홈"><Logo kind="lockup" /></a>
-  <nav aria-label="주요 메뉴">
-    <a href="/#work">작업</a>
-    <a href="/how">일하는 방식</a>
+<header class="hdr" data-hdr>
+  <a class="brand" href={home ? '#top' : '/'} aria-label="TERDIEN 홈"><svg viewBox="-2 -2 698 104" aria-hidden="true"><use href="#wm" /></svg></a>
+  <nav class="nav" aria-label="주요 메뉴">
+    <a href={at('#work')}>작업</a>
+    <a class="opt" href="/how">일하는 방식</a>
     <a href="#contact">연락</a>
+    <button class="hold" type="button" aria-pressed="false" data-hold aria-label="영상 멈춤">
+      <svg class="off" aria-hidden="true"><use href="#pau" /></svg><svg class="on" aria-hidden="true"><use href="#ply" /></svg><span class="off">영상 멈춤</span><span class="on">영상 재생</span>
+    </button>
   </nav>
 </header>
-
-<style>
-  .hdr {
-    position: fixed; inset: 0 0 auto 0; z-index: 50;
-    display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    padding: calc(18px + env(safe-area-inset-top, 0px)) var(--gutter) 18px;
-    background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 85%, transparent), transparent);
-    transition: transform 0.5s var(--ease-out), opacity 0.4s, background 0.3s;
-  }
-  .hdr.hide { transform: translateY(-100%); opacity: 0; }
-  /* 맨 위가 아니면 배경을 깔아 본문 글자와 겹치지 않게 */
-  .hdr.solid { background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 1px 0 color-mix(in srgb, var(--line) 70%, transparent); }
-  .mark { display: inline-flex; font-size: 13px; color: var(--fg); }
-  .mark:hover { color: #fff; }
-  nav { display: flex; gap: clamp(14px, 2.4vw, 28px); font-size: 14px; color: var(--muted); }
-  nav a:hover { color: var(--fg); }
-</style>
-
-<script>
-  const hdr = document.querySelector<HTMLElement>('[data-hdr]')!;
-  let last = scrollY;
-  addEventListener('scroll', () => {
-    const y = scrollY;
-    hdr.classList.toggle('hide', y > last && y > 120);
-    hdr.classList.toggle('solid', y > 40);
-    last = y;
-  }, { passive: true });
-</script>

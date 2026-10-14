@@ -1,0 +1,7 @@
+---
+// 정직 표기(GLB-LABEL-001): 점 + "실제 화면" / "실제 앱 · 시연 데이터" / "연출". 실제면 점이 밝다.
+// short = 좁은 화면(휴대폰)에서 대신 보이는 짧은 표기 — 긴 표기가 영상의 글자를 가리지 않게
+interface Props { label: string; real?: boolean; short?: string }
+const { label, real = false, short } = Astro.props;
+---
+<span class:list={['chip', { real, 'has-s': !!short }]}><i></i><span class="l">{label}</span>{short && <span class="s">{short}</span>}</span>

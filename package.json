@@ -4,14 +4,14 @@
   "private": true,
   "scripts": {
     "dev": "astro dev --port 4330",
-    "build": "astro build",
+    "build": "astro build && py -3.12 tools/fonts/subset.py",
     "preview": "astro preview --port 4330",
     "fonts": "node scripts/fetch-pretendard.mjs",
-    "capture": "node scripts/capture.mjs",
-    "capture:posters": "node scripts/capture.mjs --posters",
-    "check": "node scripts/check-seq.mjs",
-    "deploy": "astro build && node scripts/check-seq.mjs && npx wrangler@4.149.0 deploy",
-    "brand": "node scripts/build-brand.mjs"
+    "deploy": "npm run build && node scripts/check-site.mjs --strict && npx wrangler@4.149.0 deploy",
+    "brand": "node scripts/build-brand.mjs",
+    "media": "node scripts/build-media.mjs",
+    "check": "node scripts/check-site.mjs",
+    "og": "node scripts/build-og.mjs"
   },
   "dependencies": {
     "astro": "7.3.4",

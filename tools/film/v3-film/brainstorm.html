@@ -1,0 +1,46 @@
+<!doctype html>
+<!--
+SPEC — 팀 브레인스토밍 툴 대표 영상 (motion-video 스킬)
+GOAL   : "덩어리 하나에서 가지를 쳐 나가고, 저장하면 팀원이 이어서 넓힌다"를 16초 안에.
+OUTPUT : 16:9 1920×1080 · brainstorm-tall.html = 4:5 · 30fps · 16초 = 480프레임 · 무음 · 반복(처음 0.4초 열림 · 끝 0.4초 닫힘)
+SOURCE : v3 장면(src/scenes/brainstorm.ts, git a737cc2) — 실제 앱(orca/brainstorm-web)의 어두운 테마 화면을 같은 배치·색으로 다시 그린 장면을 화면 전체 구도로
+SHOTS  : 0.0–1.6 빈 화이트보드에 첫 덩어리 · –4.2 가지가 사방으로 · –6.4 더 넓어진 아이디어 지도 · –8.6 메모지
+         –11.0 작성자 이름으로 저장 → 팀 목록 · –13.4 다른 팀원이 열어 가지를 이어 붙임 · –15.6 작성자가 둘인 목록
+-->
+<html lang="ko"><head><meta charset="utf-8"><title>brainstorm film</title>
+<link rel="stylesheet" href="file:///C:/Users/ddolm/orca/terdien-web/public/fonts/pretendard/pretendard.css">
+<style>
+  :root { --bg: #0b0b0c; --fg: #ededee; --muted: #a3a3a8; --line: #232326; --accent: #e2b45c; }
+  html, body { margin: 0; overflow: hidden; background: #0b0b0c; }
+  body { width: 1920px; height: 1080px; font-family: 'Pretendard Variable', Pretendard, sans-serif; -webkit-font-smoothing: antialiased; }
+  html[data-tall] body { width: 1080px; height: 1350px; }
+  #wrap { position: absolute; inset: 0; }
+  canvas#c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .chip { position: absolute; left: 28px; bottom: 26px; display: inline-flex; align-items: center; gap: 10px; padding: 9px 14px 9px 12px; border-radius: 6px;
+          background: rgba(11,11,12,.8); color: #ededee; font-size: 19px; font-weight: 550; letter-spacing: -0.01em; white-space: nowrap; opacity: 0; }
+  .chip i { width: 8px; height: 8px; border-radius: 50%; background: #7d7d83; }
+  .veil { position: absolute; inset: 0; background: #0b0b0c; pointer-events: none; }
+</style></head>
+<body><div id="wrap"><canvas id="c"></canvas></div>
+<div class="chip" id="chipA"><i></i><span>연출 · 실제 앱 화면을 다시 그림 · 시연 데이터</span></div>
+<div class="veil" id="veil"></div>
+<script type="module">
+import { ease, seg } from './motion.js';
+const $ = (id) => document.getElementById(id);
+const DUR = 16;
+const lerp = (a, b, k) => a + (b - a) * k;
+window.__capDPR = 2; window.__ready = false;
+let sc = null;
+const boot = (async () => { await import('./scenes.js'); sc = window.__v3.brainstorm($('c')); await sc.ready; sc.resize(); })();
+const KEYS = [[0, 0], [1.6, 0.5], [4.2, 1.5], [6.4, 2.2], [8.6, 3.2], [11.0, 4.1], [13.4, 5.2], [15.6, 6.1]];
+function POS(t) { for (let i = 0; i < KEYS.length - 1; i++) { const [t0, p0] = KEYS[i], [t1, p1] = KEYS[i + 1]; if (t < t1) return lerp(p0, p1, ease.move(seg(t, t0, t1 - t0))); } return 6.1; }
+window.renderAt = async (t) => {
+  await boot;
+  sc.render(POS(t), t, { x: 0, y: 0, on: false });
+  $('chipA').style.opacity = (seg(t, 0.8, 0.5) * (1 - seg(t, 15.2, 0.3))).toFixed(3);
+  $('veil').style.opacity = Math.max(1 - seg(t, 0, 0.4), seg(t, DUR - 0.45, 0.4)).toFixed(3);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+};
+await window.renderAt(0);
+window.__ready = true;
+</script></body></html>

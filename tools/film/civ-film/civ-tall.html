@@ -1,0 +1,80 @@
+<!doctype html>
+<!--
+SPEC — 자율 문명 시뮬레이션 대표 영상 (motion-video 스킬)
+GOAL   : "시키지 않아도 주민의 일이 쌓여 마을이 되고 문명이 된다"를 18초 안에 보여 주고, 마지막에 실제 게임 화면으로 잇는다.
+OUTPUT : 16:9 1920×1080 · ?tall(civ-tall.html) = 4:5 1080×1350 · 30fps · 18초 = 540프레임 · 무음 · 반복(처음 0.4초 검정에서 열림 · 끝 0.4초 검정)
+LOOK   : v3 문명 장면 그대로 — 게임 코드가 만든 복셀 모델(tools/civ-export)과 실제 지구 고도(ETOPO1). 2배 해상도로 그려 줄여 계단 없앰
+MOTION : 장면 위치(pos) = 비트 사이를 ease.move 로 · 지구본 → 실제 화면 = 0.7s 교차 + 1.06배 밀어 들어감
+SHOTS  : S1 0.0–2.6   [연출] 빈 땅의 주민 → 첫 집(pos 0 → 0.5)
+         S2 2.6–6.2   [연출] 길이 생기고 집이 늘어 마을(0.5 → 2.0)
+         S3 6.2–8.8   [연출] 일이 쌓여 열리는 기술(2.0 → 3.0, 발견의 나무)
+         S4 8.8–11.6  [연출] 대륙 지도로 빠져 소식이 닿는 이웃 나라(3.0 → 5.0)
+         S5 11.6–14.4 [연출] 지구본 — 문명 발상지마다 나라(6.45 → 6.95). 전쟁 비트(pos 5.5~6.0)는 넣지 않는다
+         S6 14.4–18.0 [실제] 실제 게임 화면(설원 도시) — 천천히 밀어 들어감
+BANNED : 우주·발사(게임에 없음, v4 §5-7) · 전쟁 장면 · 시드 없는 무작위
+QA     : 30 · 120 · 220 · 300 · 370 · 420 · 450(교차) · 520
+-->
+<html lang="ko" data-tall><head><meta charset="utf-8"><title>civ film</title>
+<link rel="stylesheet" href="file:///C:/Users/ddolm/orca/terdien-web/public/fonts/pretendard/pretendard.css">
+<style>
+  html, body { margin: 0; overflow: hidden; background: #0b0b0c; }
+  body { width: 1920px; height: 1080px; font-family: 'Pretendard Variable', Pretendard, sans-serif; -webkit-font-smoothing: antialiased; }
+  html[data-tall] body { width: 1080px; height: 1350px; }
+  #wrap { position: absolute; inset: 0; }
+  canvas#c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #real { position: absolute; inset: 0; overflow: hidden; opacity: 0; }
+  #real img { position: absolute; left: 50%; top: 50%; width: 2400px; height: 1350px; transform-origin: 0 0; will-change: transform; }
+  .chip { position: absolute; left: 28px; bottom: 26px; display: inline-flex; align-items: center; gap: 10px; padding: 9px 14px 9px 12px; border-radius: 6px;
+          background: rgba(11,11,12,.8); color: #ededee; font-size: 19px; font-weight: 550; letter-spacing: -0.01em; white-space: nowrap; opacity: 0; }
+  .chip i { width: 8px; height: 8px; border-radius: 50%; background: #7d7d83; }
+  .chip.real i { background: #ededee; }
+  .veil { position: absolute; inset: 0; background: #0b0b0c; pointer-events: none; }
+</style></head>
+<body><div id="wrap"><canvas id="c"></canvas></div>
+<div id="real"><img id="realImg" src="../../../data/film/civ/live.png" alt=""></div>
+<div class="chip" id="chipA"><i></i><span>연출 · 게임의 실제 모델로 다시 그린 장면</span></div>
+<div class="chip real" id="chipB"><i></i><span>실제 게임 화면</span></div>
+<div class="veil" id="veil"></div>
+<script type="module">
+import { ease, seg } from './motion.js';
+const $ = (id) => document.getElementById(id);
+const TALL = document.documentElement.hasAttribute('data-tall');
+const VW = TALL ? 1080 : 1920, VH = TALL ? 1350 : 1080, DUR = 18;
+const lerp = (a, b, k) => a + (b - a) * k;
+window.__capDPR = 2;                       // 2배로 그려 줄인다(계단 없음)
+window.__ready = false;
+let sc = null;
+const boot = (async () => { await import('./scene.js'); sc = window.__civ($('c')); await sc.ready; sc.resize(); await $('realImg').decode().catch(() => {}); })();
+
+// 장면 위치: 구간마다 ease.move 로 이어 간다. 11.6초에 전쟁 비트를 건너뛴다(검정으로 살짝 접었다 펼침)
+const KEYS = [[0, 0], [2.6, 0.5], [6.2, 2.0], [8.8, 3.0], [11.6, 5.0]];
+function POS(t) {
+  if (t >= 11.75) return lerp(6.45, 6.95, ease.move(seg(t, 11.75, 2.65)));   // 지구본(전쟁 비트 5.5~6.0 은 건너뜀)
+  for (let i = 0; i < KEYS.length - 1; i++) {
+    const [t0, p0] = KEYS[i], [t1, p1] = KEYS[i + 1];
+    if (t < t1) return lerp(p0, p1, ease.move(seg(t, t0, t1 - t0)));
+  }
+  return KEYS[KEYS.length - 1][1];
+}
+// 실제 화면 크기: 화면을 덮는 배율
+const RW = 2400, RH = 1350, cover = Math.max(VW / RW, VH / RH);
+
+window.renderAt = async (t) => {
+  await boot;
+  const realK = ease.premium(seg(t, 14.4, 0.7));
+  if (realK < 1) sc.render(POS(t), t, { x: 0, y: 0, on: false });
+  $('real').style.opacity = realK.toFixed(3);
+  const z = cover * lerp(1.0, 1.06, ease.move(seg(t, 14.4, 3.6)));
+  // 세로판은 도시 가운데(사람·집이 모인 쪽)를 중심으로
+  const cxp = TALL ? 0.44 : 0.5, cyp = 0.48;
+  $('realImg').style.transform = `scale(${z}) translate(${-RW * cxp}px, ${-RH * cyp}px)`;
+  const ka = seg(t, 0.8, 0.5) * (1 - seg(t, 14.2, 0.3)), kb = seg(t, 14.9, 0.5) * (1 - seg(t, 17.4, 0.3));
+  $('chipA').style.opacity = ka.toFixed(3); $('chipB').style.opacity = kb.toFixed(3);
+  // 검정: 처음 0.4초 열림 · 11.6초 전쟁 비트 건너뛰기(살짝 접힘) · 끝 0.4초 닫힘
+  const dip = Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 11.45) / 0.45)));
+  $('veil').style.opacity = Math.max(1 - seg(t, 0, 0.4), dip, seg(t, DUR - 0.45, 0.4)).toFixed(3);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+};
+await window.renderAt(0);
+window.__ready = true;
+</script></body></html>

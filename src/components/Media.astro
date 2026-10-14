@@ -1,0 +1,65 @@
+---
+// 대표 매체 하나(GLB-FRAME-001): 사진 / 영상(첫 프레임 사진 위로 재생이 시작되면 넘김) / 휴대폰 틀.
+// 같은 이름의 .avif(사진)·.av1.mp4(영상)가 public/ 에 있으면 먼저 쓰고, 없으면 JPEG·H.264 만(명세 §4-5 인코딩 순서).
+import fs from 'node:fs';
+import path from 'node:path';
+import type { MediaSpec } from '../lib/projects';
+// still = 썸네일만(영상을 싣지 않는다) — 목록·진열은 정지 미리보기, 영상은 사례 페이지에서만 재생(대표님 2026-10-13)
+interface Props { m: MediaSpec; alt: string; eager?: boolean; tall?: boolean; high?: boolean; pos?: string; still?: boolean }
+const { m: m0, alt, eager = false, tall = false, high = false, pos, still = false } = Astro.props;
+const m1: MediaSpec = tall && m0.t === 'video' && m0.tall ? { t: 'video', src: m0.tall.src, poster: m0.tall.poster } : m0;
+const m: MediaSpec = still && m1.t === 'video' ? { t: 'img', src: m1.poster } : still && m1.t === 'phone' && /\.mp4$/i.test(m1.src) && m1.poster ? { ...m1, src: m1.poster } : m1;
+const has = (u: string) => fs.existsSync(path.join(process.cwd(), 'public', u));
+const sib = (u: string | undefined, from: RegExp, to: string) => { if (!u) return null; const v = u.replace(from, to); return v !== u && has(v) ? v : null; };
+const avifOf = (u?: string) => sib(u, /\.(jpe?g|png)$/i, '.avif');
+const av1Of = (u?: string) => sib(u, /\.mp4$/i, '.av1.mp4');
+const AV1 = 'video/mp4; codecs="av01.0.08M.08"';
+const isVideo = (u?: string) => !!u && /\.mp4$/i.test(u);
+const loading = eager ? 'eager' : 'lazy';
+const fp = high ? 'high' : undefined;
+const objPos = pos ?? (m.t === 'img' ? m.pos : undefined);
+const phoneSrc = m.t === 'phone' ? m.src : undefined;
+const poster = m.t === 'video' ? m.poster : m.t === 'phone' && isVideo(m.src) ? m.poster : undefined;
+const vsrc = m.t === 'video' ? m.src : m.t === 'phone' && isVideo(m.src) ? m.src : undefined;
+---
+{m.t === 'img' && (
+  <picture>
+    {avifOf(m.src) && <source type="image/avif" srcset={avifOf(m.src)} />}
+    <img class="fill" src={m.src} alt={alt} decoding="async" loading={loading} fetchpriority={fp} style={objPos ? `object-position:${objPos}` : undefined} />
+  </picture>
+)}
+{m.t === 'video' && (
+  <div class="vid">
+    <picture>
+      {avifOf(poster) && <source type="image/avif" srcset={avifOf(poster)} />}
+      <img class="fill" src={poster} alt="" decoding="async" loading={loading} fetchpriority={fp} />
+    </picture>
+    <video class="fill" muted loop playsinline preload="none" data-auto aria-label={alt}>
+      {av1Of(vsrc) && <source src={av1Of(vsrc)} type={AV1} />}
+      <source src={vsrc} type="video/mp4" />
+    </video>
+  </div>
+)}
+{m.t === 'phone' && (
+  <div class="phone-comp" style={m.bg ? `background-image:url(${m.bg})` : undefined}>
+    <div class="phone" style={m.ratio ? `aspect-ratio:${m.ratio}` : undefined}>
+      {vsrc ? (
+        <div class="vid">
+          <picture>
+            {avifOf(poster) && <source type="image/avif" srcset={avifOf(poster)} />}
+            <img src={poster} alt="" decoding="async" loading={loading} fetchpriority={fp} />
+          </picture>
+          <video muted loop playsinline preload="none" data-auto aria-label={alt}>
+            {av1Of(vsrc) && <source src={av1Of(vsrc)} type={AV1} />}
+            <source src={vsrc} type="video/mp4" />
+          </video>
+        </div>
+      ) : (
+        <picture>
+          {avifOf(phoneSrc) && <source type="image/avif" srcset={avifOf(phoneSrc)} />}
+          <img src={phoneSrc} alt={alt} decoding="async" loading={loading} fetchpriority={fp} />
+        </picture>
+      )}
+    </div>
+  </div>
+)}

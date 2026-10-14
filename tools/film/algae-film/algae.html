@@ -1,0 +1,198 @@
+<!doctype html>
+<!--
+SPEC — 녹조누리 대표 영상 (motion-video 스킬)
+GOAL   : "드론 사진 → 한 장의 지도 → AI 판정 → 출동 순서"가 그날(2023-09-04)의 실제 자료로 이어지는 것을 21초 안에, 마지막은 실제 녹조누리 지도.
+DATA   : 대청호 회남수역 2023-09-04 06:13~06:39 비행(사진 269장) — 정사영상 20230904_rgb.png · AI 판정 층 20230904_ai.png(kwater-algae-ai, 읽기 전용 사본)
+         실제 화면 = 녹조누리 현황 지도(help 화면에서 지도 부분, 1240×775). AI 층 ↔ 지도 정합 = 가로 0.5678 · 세로 0.728 · 이동 (132, −32)(지도 화소, F1 0.62 탐색 — RECEIPTS)
+OUTPUT : 16:9 1920×1080 · algae-tall.html = 4:5 · 30fps · 21초 = 630프레임 · 무음 · 반복(처음 0.4초 열림 · 끝 0.4초 닫힘)
+SHOTS  : S0 0.0–4.4   [연출·블렌더 실사] 06:39 낮은 해, 물길 위 측량 드론(승인된 스타일 프레임, 천천히 다가감)
+         S1 4.4–10.0  [연출 + 실제 사진 내용] 위에서 내려다본 물길 — 지그재그 비행 경로가 그려지고 셔터마다 사진 범위가 찍혀 조각이 쌓인다(조각 속 모습 = 그날의 실제 정사영상)
+         S2 10.0–11.6 [실제] 이음새가 사라지고 그날의 정사영상 한 장
+         S3 11.6–15.2 [실제] 판정 띠가 지나간 자리에 AI 녹조 분포(고정 눈금 색)
+         S4 15.2–17.4 [실제] 바탕이 위성 지도로 바뀌며 녹조누리 현황 지도와 겹침 → 출동 순서 번호
+         S5 17.4–21.0 [실제 화면] 녹조누리 지도, 천천히 다가감
+BANNED : 기관 로고 · 서비스 UI(지도만) · 흐림/모자이크 · 시드 없는 무작위
+QA     : 60 · 170 · 250 · 320 · 400 · 470 · 520 · 600
+-->
+<html lang="ko"><head><meta charset="utf-8"><title>algae film</title>
+<link rel="stylesheet" href="file:///C:/Users/ddolm/orca/terdien-web/public/fonts/pretendard/pretendard.css">
+<style>
+  html, body { margin: 0; overflow: hidden; background: #0b0b0c; }
+  body { width: 1920px; height: 1080px; font-family: 'Pretendard Variable', Pretendard, sans-serif; -webkit-font-smoothing: antialiased; }
+  html[data-tall] body { width: 1080px; height: 1350px; }
+  canvas#c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .chip { position: absolute; left: 28px; bottom: 26px; display: inline-flex; align-items: center; gap: 10px; padding: 9px 14px 9px 12px; border-radius: 6px;
+          background: rgba(11,11,12,.8); color: #ededee; font-size: 19px; font-weight: 550; letter-spacing: -0.01em; white-space: nowrap; opacity: 0; }
+  .chip i { width: 8px; height: 8px; border-radius: 50%; background: #7d7d83; }
+  .chip.real i { background: #ededee; }
+  .veil { position: absolute; inset: 0; background: #0b0b0c; pointer-events: none; }
+</style></head>
+<body><canvas id="c"></canvas>
+<div class="chip" id="ch0"><i></i><span>연출 · 블렌더 실사 — 그날의 실제 지형·물가선·녹조 자리</span></div>
+<div class="chip" id="ch1"><i></i><span>연출 · 비행 경로와 사진 범위 — 조각 속 모습은 그날의 실제 정사영상</span></div>
+<div class="chip real" id="ch2"><i></i><span>실제 정사영상 · 2023-09-04 06:13–06:39 · 사진 269장</span></div>
+<div class="chip real" id="ch3"><i></i><span>실제 AI 판정 층 · 고정 눈금</span></div>
+<div class="chip real" id="ch4"><i></i><span>실제 화면 · 녹조누리 현황 지도</span></div>
+<div class="veil" id="veil"></div>
+<script type="module">
+import { ease, seg, rng } from './motion.js';
+const $ = (id) => document.getElementById(id);
+const TALL = document.documentElement.hasAttribute('data-tall');
+const VW = TALL ? 1080 : 1920, VH = TALL ? 1350 : 1080, DUR = 21, DPR = 2;
+const lerp = (a, b, k) => a + (b - a) * k;
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+window.__ready = false;
+const cv = $('c'); cv.width = VW * DPR; cv.height = VH * DPR;
+const g = cv.getContext('2d');
+
+const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
+// ── 배치: 지도 카드(1240×775)를 kM 배율로 가운데. 정사영상·AI 층(1800×1181, 같은 격자)은 지도 속 AI 층 자리에 ──
+const MW = 1240, MH = 775;
+const kM = TALL ? (VW * 0.96) / MW : 1.15;
+const MX = (VW - MW * kM) / 2, MY = (VH - MH * kM) / 2;
+const SX = 0.5678 * kM, SY = 0.728 * kM, OX = MX + 132 * kM, OY = MY - 32 * kM;
+const OW = 1800, OH = 1181;
+
+let A = null;
+const boot = (async () => {
+  const [style, ortho, ai, map] = await Promise.all(['../../../data/film/algae/style.png', '../../../data/film/algae/20230904_rgb.png', '../../../data/film/algae/20230904_ai.png', '../../../data/film/algae/map.jpg'].map(load));
+  // 사진 범위(연출): 물길 축 방향(−33°)으로 평행한 비행선, 선 간격 70 m · 사진 간격 48 m · 사진 110×82 m. 정사영상이 있는 자리에 중심이 놓인 것만
+  const oc = document.createElement('canvas'); oc.width = OW; oc.height = OH; const ox = oc.getContext('2d'); ox.drawImage(ortho, 0, 0);
+  const alpha = ox.getImageData(0, 0, OW, OH).data;
+  const valid = (x, y) => x >= 0 && y >= 0 && x < OW && y < OH && alpha[(Math.floor(y) * OW + Math.floor(x)) * 4 + 3] > 0;
+  const th = -33 * Math.PI / 180, ux = Math.cos(th), uy = Math.sin(th), vx = -uy, vy = ux;
+  const cx0 = OW / 2, cy0 = OH / 2, R = rng(11);
+  const shots = [];
+  for (let k = -14, line = 0; k <= 14; k++, line++) {
+    const row = [];
+    for (let s = -21; s <= 21; s++) {
+      const x = cx0 + ux * s * 48 + vx * k * 70, y = cy0 + uy * s * 48 + vy * k * 70;
+      if (valid(x, y)) row.push({ x, y, a: th + (R() - 0.5) * 0.06, dx: (R() - 0.5) * 34, dy: (R() - 0.5) * 34, dr: (R() - 0.5) * 0.10 });
+    }
+    if (line % 2) row.reverse();                    // 지그재그
+    shots.push(...row);
+  }
+  A = { style, ortho, ai, map, shots }; console.log('shots', shots.length);
+})();
+
+// 화면 좌표(정사영상 화소 → 영상)
+const P = (x, y, cam) => [cam.cx + (OX + x * SX - cam.cx) * cam.z, cam.cy + (OY + y * SY - cam.cy) * cam.z];
+function drawOrthoClip(img, s, cam, k) {
+  // 사진 한 장: 회전한 사각(110×82 m) 안에만 정사영상, 처음엔 어긋났다가(k=0) 제자리로(k=1)
+  const w = 110, h = 82;
+  g.save();
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.translate(cam.cx, cam.cy); g.scale(cam.z, cam.z); g.translate(-cam.cx, -cam.cy);
+  g.translate(OX, OY); g.scale(SX, SY);
+  const ex = (1 - k) * s.dx, ey = (1 - k) * s.dy, er = (1 - k) * s.dr;
+  g.translate(s.x + ex, s.y + ey); g.rotate(s.a + er);
+  g.beginPath(); g.rect(-w / 2, -h / 2, w, h); g.clip();
+  g.rotate(-(s.a + er)); g.translate(-s.x, -s.y);
+  g.drawImage(img, 0, 0);
+  g.restore();
+}
+function rectPath(s, cam, k) {
+  const w = 110, h = 82, ex = (1 - k) * s.dx, ey = (1 - k) * s.dy, a = s.a + (1 - k) * s.dr;
+  const c = Math.cos(a), sn = Math.sin(a);
+  return [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([u, v]) => P(s.x + ex + u * c - v * sn, s.y + ey + u * sn + v * c, cam));
+}
+
+window.renderAt = async (t) => {
+  await boot;
+  const { style, ortho, ai, map, shots } = A;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.fillStyle = '#0b0b0c'; g.fillRect(0, 0, VW, VH);
+  // 카메라: S1 에서 1.45배로 들어갔다가 S4 까지 1배로
+  const cam = { cx: OX + OW * SX / 2, cy: OY + OH * SY / 2, z: lerp(1.45, 1.0, ease.move(seg(t, 5.6, 9.6))) };
+
+  // S0 블렌더 실사(스타일 프레임) — 천천히 다가가다 위로 빠지듯 사라짐
+  const s0 = 1 - ease.move(seg(t, 3.8, 0.9));
+  if (s0 > 0) {
+    const z = lerp(1.0, 1.10, ease.move(seg(t, 0, 4.6)));
+    const iw = VW * z, ih = iw * 1080 / 1920, ih2 = Math.max(ih, VH * z), iw2 = ih2 * 1920 / 1080;
+    g.globalAlpha = s0; g.drawImage(style, (VW - iw2) / 2, (VH - ih2) / 2 - (1 - s0) * 40, iw2, ih2); g.globalAlpha = 1;
+  }
+
+  // S1 사진 범위가 쌓인다(4.6~9.8초에 셔터 전부)
+  const T0 = 4.6, T1 = 9.8, N = shots.length;
+  const shown = Math.floor(clamp01((t - T0) / (T1 - T0)) * N);
+  const fullK = ease.move(seg(t, 10.0, 1.4));            // S2 정사영상 한 장
+  const mapK = ease.move(seg(t, 15.2, 1.2));             // S4 위성 지도로
+  const orthoA = 1 - mapK;
+  if (t > T0 - 0.2 && orthoA > 0) {
+    // 아래 깔린 정사영상(S2부터) — 이음새가 사라진 한 장
+    if (fullK > 0) {
+      g.save(); g.globalAlpha = fullK * orthoA;
+      g.translate(cam.cx, cam.cy); g.scale(cam.z, cam.z); g.translate(-cam.cx, -cam.cy);
+      g.drawImage(ortho, OX, OY, OW * SX, OH * SY); g.restore();
+    }
+    // 사진 조각들
+    if (fullK < 1) {
+      g.globalAlpha = (1 - fullK) * orthoA;
+      for (let i = 0; i < shown; i++) {
+        const ti = T0 + (i / N) * (T1 - T0), k = ease.premium(clamp01((t - ti) / 0.7));
+        drawOrthoClip(ortho, shots[i], cam, k);
+      }
+      // 사진 범위 테두리(셔터마다 하얗게 찍혔다가 옅어짐)
+      g.setTransform(DPR, 0, 0, DPR, 0, 0);
+      for (let i = Math.max(0, shown - 14); i < shown; i++) {
+        const ti = T0 + (i / N) * (T1 - T0), age = t - ti;
+        const a = Math.max(0, 1 - age / 0.9) * (1 - fullK);
+        if (a <= 0) continue;
+        const q = rectPath(shots[i], cam, ease.premium(clamp01(age / 0.7)));
+        g.strokeStyle = `rgba(255,255,255,${(0.85 * a).toFixed(3)})`; g.lineWidth = 1.4;
+        g.beginPath(); q.forEach(([x, y], j) => (j ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.stroke();
+      }
+      // 비행 경로(지나온 길) + 드론 머리
+      const pathA = (1 - ease.move(seg(t, 9.8, 0.8))) * orthoA;
+      if (shown > 1 && pathA > 0) {
+        g.strokeStyle = `rgba(237,237,238,${(0.55 * pathA).toFixed(3)})`; g.lineWidth = 1.2; g.setLineDash([5, 6]);
+        g.beginPath(); for (let i = 0; i < shown; i++) { const [x, y] = P(shots[i].x, shots[i].y, cam); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.setLineDash([]);
+        const hd = shots[Math.min(N - 1, shown)], [hx, hy] = P(hd.x, hd.y, cam);
+        g.fillStyle = `rgba(237,237,238,${pathA.toFixed(3)})`; g.beginPath(); g.arc(hx, hy, 5, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = `rgba(226,180,92,${pathA.toFixed(3)})`; g.lineWidth = 1.5; g.beginPath(); g.arc(hx, hy, 11 + 3 * Math.sin(t * 9), 0, Math.PI * 2); g.stroke();
+      }
+      g.globalAlpha = 1;
+    }
+  }
+
+  // S4 위성 지도(실제 화면) — 정사영상이 빠지고 지도가 들어온다
+  if (mapK > 0) {
+    g.save(); g.globalAlpha = mapK;
+    const z = lerp(1.0, 1.05, ease.move(seg(t, 17.0, 4.0)));
+    g.translate(VW / 2, VH / 2); g.scale(z, z); g.translate(-VW / 2, -VH / 2);
+    g.drawImage(map, MX, MY, MW * kM, MH * kM);
+    g.restore();
+  }
+
+  // S3 AI 판정 층 — 금색 띠가 지나간 자리부터(11.6~14.8초), 지도로 넘어간 뒤 실제 화면에 녹아 사라짐
+  const sweep = ease.move(seg(t, 11.6, 3.2));
+  const aiOut = ease.move(seg(t, 16.4, 1.0));
+  if (sweep > 0 && aiOut < 1) {
+    const z = mapK > 0 ? lerp(1.0, 1.05, ease.move(seg(t, 17.0, 4.0))) : 1;
+    const bx = OX + OW * SX * sweep;   // 띠 위치(영상 x, 카메라 1배 기준)
+    g.save(); g.globalAlpha = 1 - aiOut;
+    g.translate(cam.cx, cam.cy); g.scale(cam.z * z, cam.z * z); g.translate(-cam.cx, -cam.cy);
+    g.beginPath(); g.rect(OX - 4, OY - 4, (bx - OX) + 4, OH * SY + 8); g.clip();
+    g.drawImage(ai, OX, OY, OW * SX, OH * SY);
+    g.restore();
+    if (sweep < 1) {   // 판정 띠(금색 I)
+      const [px] = P((bx - OX) / SX, 0, cam);
+      const grd = g.createLinearGradient(px - 60, 0, px + 6, 0); grd.addColorStop(0, 'rgba(226,180,92,0)'); grd.addColorStop(1, 'rgba(226,180,92,.22)');
+      g.fillStyle = grd; g.fillRect(px - 60, 0, 66, VH);
+      g.fillStyle = '#e2b45c'; g.fillRect(px - 1, 0, 2, VH);
+    }
+  }
+
+  const ch = (id, a) => ($(id).style.opacity = clamp01(a).toFixed(3));
+  ch('ch0', seg(t, 0.6, 0.5) * (1 - seg(t, 3.7, 0.4)));
+  ch('ch1', seg(t, 5.0, 0.5) * (1 - seg(t, 9.7, 0.3)));
+  ch('ch2', seg(t, 10.3, 0.5) * (1 - seg(t, 11.5, 0.3)));
+  ch('ch3', seg(t, 11.9, 0.5) * (1 - seg(t, 15.0, 0.3)));
+  ch('ch4', seg(t, 16.2, 0.5) * (1 - seg(t, 20.3, 0.3)));
+  $('veil').style.opacity = Math.max(1 - seg(t, 0, 0.4), seg(t, DUR - 0.45, 0.4)).toFixed(3);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+};
+await window.renderAt(0);
+window.__ready = true;
+</script></body></html>

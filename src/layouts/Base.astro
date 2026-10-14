@@ -1,13 +1,19 @@
 ---
 import '../styles/global.css';
+import fs from 'node:fs';
+import path from 'node:path';
+import Icons from '../components/Icons.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 
-interface Props { title: string; description: string; bare?: boolean; image?: string }
-const { title, description, bare = false, image = '/og/home.jpg' } = Astro.props;
+interface Props { title: string; description: string; bare?: boolean; image?: string; preload?: string }
+const { title, description, bare = false, image = '/og/home.jpg', preload } = Astro.props;
 const ogImage = new URL(image, Astro.site ?? Astro.url).href;
 const full = title === 'TERDIEN' ? 'TERDIEN' : `${title} — TERDIEN`;
 const canonical = new URL(Astro.url.pathname.replace(/\/$/, '') || '/', Astro.site ?? Astro.url).href;
+// 첫 화면 큰 그림 미리 받기: 화면은 AVIF 짝이 있으면 그걸 쓰므로(Media) 미리 받기도 같은 파일이어야 두 번 받지 않는다
+const preAvif = preload ? preload.replace(/\.(jpe?g|png)$/i, '.avif') : undefined;
+const preHref = preAvif && preAvif !== preload && fs.existsSync(path.join(process.cwd(), 'public', preAvif)) ? preAvif : preload;
 // 회사 정보(검색엔진용 구조화 데이터) — 모든 페이지 공통
 const org = { '@context': 'https://schema.org', '@type': 'Organization', name: 'TERDIEN', url: 'https://terdien.com/', logo: 'https://terdien.com/icons/icon-512.png', email: 'hello@terdien.com', sameAs: ['https://terdiengame.com/'] };
 ---
@@ -22,11 +28,11 @@ const org = { '@context': 'https://schema.org', '@type': 'Organization', name: '
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     <meta property="og:image" content={ogImage} />
-    <meta property="og:image:width" content="1392" />
-    <meta property="og:image:height" content="728" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content={ogImage} />
-    <meta name="theme-color" content="#0c1016" />
+    <meta name="theme-color" content="#0b0b0c" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -36,10 +42,46 @@ const org = { '@context': 'https://schema.org', '@type': 'Organization', name: '
     <meta property="og:locale" content="ko_KR" />
     <script type="application/ld+json" set:html={JSON.stringify(org)} />
     <link rel="stylesheet" href="/fonts/pretendard/pretendard.css" />
+    {import.meta.env.DEV && <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css" />}{/* 개발 서버 전용 — 운영은 빌드 뒤 tools/fonts/subset.py 가 사이트 전용 글꼴을 쪽마다 넣는다 */}
+    <link rel="stylesheet" href="/fonts/geist-mono/geist-mono.css" />
+    <link rel="stylesheet" href="/fonts/b612/b612.css" />
+    {preHref && <link rel="preload" as="image" href={preHref} type={preHref.endsWith('.avif') ? 'image/avif' : undefined} fetchpriority="high" />}
+    <script is:inline>
+      // 작업 → 사례 펼침(View Transition, 명세 §4-7): 누른 영상 틀과 사례 첫 화면의 대표 영상에만 'film' 이름을 붙인다.
+      // 같은 이름이 한 화면에 둘이면 전환이 통째로 빠지므로, 이름은 넘어가는 그 순간에만 붙이고 끝나면 뗀다.
+      (function () {
+        var picked = null;
+        addEventListener('click', function (e) {
+          var a = e.target && e.target.closest ? e.target.closest('a[href^="/work/"]') : null;
+          picked = a ? (a.matches('.pst') ? a : a.querySelector('.frame, .phone-comp')) : null;
+        }, true);
+        addEventListener('pageswap', function (e) {
+          if (!e.viewTransition || !picked) return;
+          var el = picked; picked = null;
+          el.style.viewTransitionName = 'film';
+          e.viewTransition.finished.finally(function () { el.style.viewTransitionName = ''; });
+        });
+        addEventListener('pagereveal', function (e) {
+          if (!e.viewTransition) return;
+          var film = document.querySelector('[data-film]');
+          if (!film) return;
+          film.style.viewTransitionName = 'film';
+          e.viewTransition.finished.finally(function () { film.style.viewTransitionName = ''; });
+        });
+      })();
+    </script>
   </head>
   <body>
+    <Icons />
     {!bare && <Header />}
     <slot />
     {!bare && <Footer />}
+    <dialog class="zoom" data-zoom-dlg aria-label="화면 크게 보기">
+      <figure><img alt="" data-zoom-img /><figcaption data-zoom-t></figcaption></figure>
+      <button type="button" class="zoom-x" data-zoom-x aria-label="닫기"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
+    </dialog>
+    <script>
+      import '../scripts/site';
+    </script>
   </body>
 </html>

@@ -1,0 +1,115 @@
+<!doctype html>
+<!--
+SPEC — 트레이딩 엔진 대표 영상 = 기존 홈페이지 트레이딩 장면(v3, src/scenes/trading.ts) 그대로 + 해상도·입체감·시네마틱(대표님 2026-10-13)
+  "기존꺼를 해상도, 입체감만 살리고 시네마틱 전문성 있게 품질 올려라" — 그림·이야기·색은 기존 그대로 두고:
+  · 해상도: 장면 논리 크기 1280×720 을 3배(3840×2160)로 그려 1920×1080 으로 줄임 — 글자·선이 또렷
+  · 화면 전체 구도(기존은 오른쪽 58% 칸) — 잘림 없이 크게
+  · 입체감: 장면 판을 원근으로 아주 조금 기울였다 펴는 카메라(최대 5°), 장마다 천천히 다가감
+  · 이야기: 15비트 전부(수집 3 · 스캔 5 · 시나리오 3 · 매매 3 · 24시간 1)를 끝까지, 장마다 장 제목 자막
+  · 끝: 실제 코인 데스크(고해상도 캡처)로 이어짐
+OUTPUT : 16:9 1920×1080 · 30fps · 길이는 비트 일정에서 계산(약 40초) · 무음
+BANNED : 빛 번짐 · 그림 새로 그리기 · 종목명·코드·가격(장면은 시연 데이터, 기존과 같음)
+-->
+<html lang="ko"><head><meta charset="utf-8"><title>trading film (v3 scene)</title>
+<link rel="stylesheet" href="file:///C:/Users/ddolm/orca/terdien-web/public/fonts/pretendard/pretendard.css">
+<style>
+  @font-face { font-family: 'Geist Mono'; font-weight: 400 500; src: url('../../../public/fonts/geist-mono/GeistMono-latin.woff2') format('woff2'); }
+  html, body { margin: 0; overflow: hidden; background: #0c1016; }
+  body { width: 1920px; height: 1080px; font-family: 'Pretendard Variable', Pretendard, sans-serif; -webkit-font-smoothing: antialiased; }
+  #stage { position: absolute; inset: 0; perspective: 2400px; perspective-origin: 50% 46%; overflow: hidden; background: radial-gradient(90% 80% at 50% 45%, #111823 0%, #0c1016 60%, #090c11 100%); }
+  #cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 50% 50%; will-change: transform; transform-style: preserve-3d; }
+  canvas#c { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: block; }
+  #shade { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 95% at 50% 48%, transparent 58%, rgba(5,7,10,0.55) 100%); }
+  .cap { position: absolute; left: 96px; bottom: 82px; color: #e6ebf1; opacity: 0; will-change: transform, opacity; }
+  .cap .no { font: 500 20px 'Geist Mono', monospace; color: #8796a8; letter-spacing: 0.06em; }
+  .cap .t { margin-top: 10px; font-size: 46px; font-weight: 650; letter-spacing: -0.035em; line-height: 1.1; }
+  .cap .d { margin-top: 10px; font-size: 22px; font-weight: 450; color: #a7b2c2; letter-spacing: -0.01em; }
+  .cap .bar { position: absolute; left: -22px; top: 6px; width: 3px; height: 92px; background: #e2b45c; transform-origin: top; }
+  #real { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+  .chip { position: absolute; right: 36px; bottom: 32px; display: inline-flex; align-items: center; gap: 10px; padding: 9px 14px 9px 12px; border-radius: 6px;
+          background: rgba(11,13,17,0.82); color: #e6ebf1; font-size: 18px; font-weight: 550; opacity: 0; }
+  .chip i { width: 8px; height: 8px; border-radius: 50%; background: #e6ebf1; }
+  .veil { position: absolute; inset: 0; background: #0c1016; pointer-events: none; }
+</style></head>
+<body>
+<div id="stage"><div id="cam"><canvas id="c"></canvas></div><div id="shade"></div></div>
+<div class="cap" id="cap"><i class="bar" id="capBar"></i><div class="no" id="capNo"></div><div class="t" id="capT"></div><div class="d" id="capD"></div></div>
+<img id="real" src="../../../data/film/trading/coin-still2.png" alt="">
+<div class="chip" id="chip"><i></i><span>실제 화면 · 코인 데스크 · 공개 시세</span></div>
+<div class="veil" id="veil"></div>
+<script type="module">
+import { ease, seg } from './motion.js';
+const $ = (id) => document.getElementById(id);
+const lerp = (a, b, k) => a + (b - a) * k;
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+window.__sceneRect = { width: 1280, height: 720 };   // 장면 논리 크기(기존 데스크톱 무대와 비슷한 글자 크기)
+window.__capDPR = 3;                                   // 3배로 그림 → 3840×2160
+window.__ready = false;
+
+// 비트 일정: 기존 전환 길이(trading.meta durations)를 0.92배로, 비트마다 0.45초 멈춤. 첫 비트 1.0초, 마지막 비트 2.4초 머문 뒤 실제 화면
+const DURS = [0, 2.8, 2.6, 2.4, 2.2, 2.6, 2.8, 2.6, 2.2, 2.8, 1.8, 3.2, 2.4, 2.8, 3.0].map((d) => d * 0.92);
+const HOLD = 0.45, FIRST = 1.0, LAST = 2.4;
+const T = []; let acc = FIRST;   // T[b] = [전환 시작, 전환 끝]
+for (let b = 1; b < DURS.length; b++) { T[b] = [acc, acc + DURS[b]]; acc += DURS[b] + HOLD; }
+const T_END = T[DURS.length - 1][1] + LAST;          // 실제 화면으로 넘어가기 시작
+const DUR = T_END + 2.2;
+window.__DUR = DUR;
+function POS(t) {
+  for (let b = DURS.length - 1; b >= 1; b--) { const [a, e] = T[b]; if (t >= a) return t >= e ? b : (b - 1) + ease.move(clamp01((t - a) / (e - a))); }
+  return 0;
+}
+// 장(장 제목 자막 · 카메라)
+const CH = [
+  { b: 0, no: '01', t: '수집', d: '국장·미장·코인 데이터를 실시간으로' },
+  { b: 3, no: '02', t: '스캔', d: '같은 기준으로 전 종목을 거른다' },
+  { b: 8, no: '03', t: '시나리오', d: '사기 전에 경로를 먼저 세운다' },
+  { b: 11, no: '04', t: '매매', d: '세운 시나리오 그대로 사고판다' },
+  { b: 14, no: '05', t: '24시간', d: '시장이 바뀌어도 끊기지 않는다' },
+];
+const chStart = (c) => (c.b === 0 ? 0 : T[c.b][0]);
+// 카메라 키(시각, 확대, 가로 기울기°, 세로 기울기°, x, y) — 장마다 천천히 다가가고 기울기는 5° 안
+const CAM = [
+  [0.0, 1.10, -6.0, 3.0, 0, 10], [T[2][1], 1.02, -2.5, 1.5, 0, 0], [T[3][0], 1.0, 0, 0, 0, 0],
+  [T[5][1], 1.05, 4.5, 3.5, -10, 0], [T[7][1], 1.08, 2.5, 3.0, 0, -6], [T[8][0], 1.0, 0, 0, 0, 0],
+  [T[10][1], 1.07, -4.5, 3.0, 12, 0], [T[11][0], 1.03, -2.0, 2.0, 0, 0], [T[13][1], 1.10, -5.0, 3.5, -30, 0],
+  [T[14][0], 1.0, 0, 0, 0, 0], [T_END, 1.06, 3.0, 2.0, 0, 0], [DUR, 1.06, 3.0, 2.0, 0, 0],
+];
+function camAt(t) {
+  let i = 0; while (i < CAM.length - 2 && t > CAM[i + 1][0]) i++;
+  const a = CAM[i], b = CAM[i + 1], k = ease.move(clamp01((t - a[0]) / Math.max(0.001, b[0] - a[0])));
+  return a.map((v, j) => (j === 0 ? t : lerp(v, b[j], k)));
+}
+
+let sc = null;
+const boot = (async () => {
+  await import('./scenes.js');
+  sc = window.__v3.trading($('c'));
+  if (sc.ready) await sc.ready;
+  sc.resize();
+  await document.fonts.load('650 46px "Pretendard Variable"'); await document.fonts.load('500 20px "Geist Mono"'); await document.fonts.ready;
+  await $('real').decode().catch(() => {});
+})();
+
+window.renderAt = async (t) => {
+  await boot;
+  const realK = ease.premium(seg(t, T_END, 1.1));
+  if (realK < 1) sc.render(POS(t), t, { x: 0, y: 0, on: false });
+  const [, z, ry, rx, x, y] = camAt(t);
+  $('cam').style.transform = `translate(${x}px, ${y}px) rotateY(${ry}deg) rotateX(${rx}deg) scale(${z})`;
+  // 장 제목 자막: 장이 시작되면 0.5초에 걸쳐 올라오고 2.6초 뒤 사라짐
+  let cur = null; for (const c of CH) if (t >= chStart(c)) cur = c;
+  if (cur) {
+    const s0 = chStart(cur) + (cur.b === 0 ? 0.6 : 0.2), k = ease.enter(clamp01((t - s0) / 0.6)), out = clamp01((t - s0 - 2.8) / 0.4);
+    $('capNo').textContent = cur.no; $('capT').textContent = cur.t; $('capD').textContent = cur.d;
+    $('cap').style.opacity = (k * (1 - out) * (1 - realK)).toFixed(3);
+    $('cap').style.transform = `translateY(${(14 * (1 - k)).toFixed(1)}px)`;
+    $('capBar').style.transform = `scaleY(${k.toFixed(3)})`;
+  }
+  $('real').style.opacity = realK.toFixed(3);
+  $('chip').style.opacity = (seg(t, T_END + 0.6, 0.4) * (1 - seg(t, DUR - 0.5, 0.3))).toFixed(3);
+  $('veil').style.opacity = Math.max(1 - seg(t, 0, 0.5), seg(t, DUR - 0.4, 0.4)).toFixed(3);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+};
+await window.renderAt(0);
+window.__ready = true;
+</script></body></html>

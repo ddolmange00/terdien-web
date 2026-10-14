@@ -55,6 +55,12 @@ export function wordmark({ fill = 'currentColor', spark = SPARK, gradient, title
     `<g fill="${gradient ? `url(#${gradient})` : fill}" fill-rule="evenodd">${L.parts.join('')}</g><g fill="${gradient ? `url(#${gradient}g)` : spark}">${L.golds.join('')}</g>`);
 }
 
+/** 워드마크 도형만 — <symbol viewBox="-2 -2 698 104"> 안에 넣어 여러 곳에서 <use>로 다시 쓴다(글자 currentColor, I 금색) */
+export function wordmarkPaths({ spark = SPARK } = {}) {
+  const L = setLine([...'TERDIEN'].map(c => LAT[c]), TRACK);
+  return `<g fill="currentColor" fill-rule="evenodd">${L.parts.join('')}</g><g fill="${spark}">${L.golds.join('')}</g>`;
+}
+
 /** 한글 워드마크 '테르디엔' */
 export function wordmarkKo({ fill = 'currentColor', spark = SPARK, title = '테르디엔', cls = '' } = {}) {
   const L = setLine(KO, 20), pad = 6;

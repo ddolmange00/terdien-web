@@ -1,0 +1,12 @@
+<!doctype html>
+<!--
+v3 장면 실시간(문명·노무사·브레인스토밍) — 영상 렌더용 쪽. 사이트 재생기를 그대로 묶은 live.js 를 쓴다.
+렌더: node ~/.claude/skills/motion-video/scripts/render.mjs "tools/film/v3live/live.html?film=labor2d" 34 30 --size 2560x1440 --stills 18
+      4:5 썸네일 = ?film=…&tall(&cx=0.5) · --size 1080x1350
+-->
+<html lang="ko"><head><meta charset="utf-8"><title>v3 live render</title>
+<link rel="stylesheet" href="../../../public/fonts/pretendard/pretendard.css">
+<style>html,body{margin:0;background:#0b0b0c;overflow:hidden}#box{position:absolute;left:0;top:0;width:100vw;height:100vh;overflow:hidden;font-family:"Pretendard Variable",sans-serif}
+.film-live .v3-cv { position: absolute; left: 0; top: 0; z-index: 1; display: block; transform-origin: 0 0; background: #0b0b0c; }
+.film-live .v3-veil { position: absolute; inset: 0; z-index: 2; background: #0b0b0c; pointer-events: none; }
+</style></head><body><div id="box" class="film-live"></div><script>window.__civBase = "../../../public/films/civ/"; window.__film = "civ3d";</script><script type="module" src="live.js"></script></body></html>
